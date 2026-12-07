@@ -1,8 +1,8 @@
 from fastapi import FastAPI
 
 from app.config import settings
-
-
+from app.routes.issues import router as issues_router
+app.include_router(issues_router)
 app = FastAPI(
     title=settings.APP_NAME,
     version="0.1.0",
