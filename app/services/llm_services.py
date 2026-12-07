@@ -17,6 +17,9 @@ class LLMService:
 
     def __init__(self):
 
+        if not settings.NVIDIA_API_KEY:
+            raise RuntimeError("AI service is not configured")
+
         # Primary AI provider
         self.nvidia = AsyncOpenAI(
             api_key=settings.NVIDIA_API_KEY.get_secret_value(),

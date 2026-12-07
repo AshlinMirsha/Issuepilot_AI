@@ -1,44 +1,19 @@
-from typing import TypedDict, Literal, NotRequired
+from typing import Literal, NotRequired, TypedDict
 
-from app.schemas.triage import TriageResult
-
-
-class DuplicateIssue(TypedDict):
-
-    number: int
-    title: str
-    url: str
-    similarity: float
+from app.schemas.triage import DuplicateIssue, TriageResult
 
 
 class AgentState(TypedDict):
-
-    # Repository information
     owner: str
     repo: str
     issue_number: int
-
-    # GitHub issue information
     title: NotRequired[str]
     body: NotRequired[str]
-
-    # AI analysis
     triage_result: NotRequired[TriageResult]
-
-    # Duplicate detection
     duplicates: NotRequired[list[DuplicateIssue]]
-
-    # Repository analysis
-    relevant_files: NotRequired[list[str]]
-
-    # Workflow status
-    status: Literal[
-        "pending",
-        "fetching",
-        "analyzing",
-        "completed",
-        "failed"
-    ]
-
-    # Error handling
+    duplicate_detection_status: NotRequired[Literal["available", "unavailable"]]
+    prompt_injection_warning: NotRequired[bool]
+    manual_review_required: NotRequired[bool]
+    security_review_warning: NotRequired[bool]
+    status: Literal["pending", "fetching", "analyzing", "completed", "needs_review", "failed"]
     error: NotRequired[str]

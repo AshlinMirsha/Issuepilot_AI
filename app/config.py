@@ -3,13 +3,16 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    NVIDIA_API_KEY: SecretStr = Field(min_length=1)
-    NVIDIA_MODEL: str = Field(min_length=1)
+    NVIDIA_API_KEY: SecretStr | None = None
+    NVIDIA_MODEL: str = "nvidia/llama-3.1-nemotron-70b-instruct"
 
-    GROQ_API_KEY: SecretStr = Field(min_length=1)
-    GROQ_MODEL: str = Field(min_length=1)
+    GROQ_API_KEY: SecretStr | None = None
+    GROQ_MODEL: str | None = None
 
     GITHUB_TOKEN: SecretStr | None = None
+    APP_NAME: str = "IssuePilot AI"
+    APP_ENV: str = "production"
+    REQUEST_TIMEOUT: float = Field(default=20.0, gt=0, le=120)
 
     model_config = SettingsConfigDict(
         env_file=".env",

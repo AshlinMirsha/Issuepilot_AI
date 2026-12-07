@@ -12,7 +12,9 @@ class TriageService:
     async def analyze(
         self,
         title: str,
-        body: str
+        body: str,
+        duplicates: list[dict] | None = None,
+        duplicate_detection_status: str = "unavailable",
     ) -> TriageResult:
 
         if len(title) > 500:
@@ -23,7 +25,10 @@ class TriageService:
 
         issue_data = json.dumps({
             "title": title,
-            "body": body
+            "body": body,
+            # Bounded evidence is informational and is never parsed from model output.
+            "potential_duplicates": (duplicates or [])[:5],
+            "duplicate_detection_status": duplicate_detection_status,
         })
 
         llm = LLMService()

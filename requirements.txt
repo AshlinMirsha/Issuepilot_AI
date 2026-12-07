@@ -8,6 +8,6 @@ openai
 langgraph
 sqlalchemy
 aiosqlite
+scikit-learn
 pytest
-pytest-asynciogit branch -D main
-git branch -m main
+pytest-asyncio

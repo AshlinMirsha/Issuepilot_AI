@@ -2,7 +2,7 @@ from fastapi import FastAPI
 
 from app.config import settings
 from app.routes.issues import router as issues_router
-app.include_router(issues_router)
+
 app = FastAPI(
     title=settings.APP_NAME,
     version="0.1.0",
@@ -13,6 +13,7 @@ app = FastAPI(
     if settings.APP_ENV == "development"
     else None
 )
+app.include_router(issues_router)
 
 
 @app.get("/")
