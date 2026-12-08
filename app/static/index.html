@@ -36,6 +36,11 @@
     .fix-button,.status-button{border:1px solid #b8cab8;background:#e7f0e6;color:#275b39;border-radius:7px;padding:8px 11px;font:inherit;font-size:11px;font-weight:650;cursor:pointer}
     .fix-button:hover,.status-button:hover{background:#dceadb;border-color:#8eae91}
     .fix-status{margin-top:10px}.status-button{background:#f4f6f2}
+    .copilot-status{margin-top:10px;font-size:10px;color:#727a70}.copilot-status.available{color:#087347}.copilot-status.unavailable{color:#a34838}
+    .copilot-check{margin-top:7px;border:1px solid #d8e1d5;border-radius:7px;background:#fff9ed;color:#275b39;padding:6px 8px;font:inherit;font-size:10px;font-weight:650;cursor:pointer}
+    .copilot-check:hover{background:#edf4e9}.copilot-check:disabled{opacity:.6;cursor:wait}
+    .copilot-widget{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:0 auto 15px;font-size:10px}
+    .copilot-widget .copilot-status{margin:0}.copilot-widget .copilot-check{margin:0}
     @media(max-width:520px){.result-actions{align-items:flex-start;flex-direction:column}.fix-button{width:100%}}
   </style>
 </head>
@@ -55,6 +60,7 @@
       </header>
       <section class="chat-wrap" id="chatWrap">
         <div class="chat" id="chat">
+          <div class="copilot-widget"><div class="copilot-status" id="copilotStatus" role="status" aria-live="polite">Copilot status: not checked</div><button class="copilot-check" id="checkCopilot" type="button">Check Copilot availability</button></div>
           <div class="welcome" id="welcome"><div class="welcome-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19" fill="none" stroke="#315c43" stroke-width="1.7"/><path d="M17 24h14M24 17v14" stroke="#315c43" stroke-width="1.8" stroke-linecap="round"/><circle cx="24" cy="24" r="5.5" fill="#e0e9db" stroke="#315c43" stroke-width="1.4"/></svg></div><div class="caps">ISSUEPILOT AI</div><h1>Ask IssuePilot about GitHub</h1><p>Ask about Git, GitHub, or issue triage—or share an issue for a read-only review.</p></div>
           <div class="message-list" id="messages"></div>
           <div class="suggestions" id="suggestions">
@@ -79,6 +85,8 @@
     const welcome = document.getElementById('welcome');
     const suggestions = document.getElementById('suggestions');
     const recentList = document.getElementById('recentList');
+    const copilotStatus = document.getElementById('copilotStatus');
+    const checkCopilotButton = document.getElementById('checkCopilot');
     const STORAGE_KEY = 'issuepilot.chatHistory.v1';
     const ACTIVE_KEY = 'issuepilot.activeChat.v1';
     let pendingRepository = null;
@@ -151,6 +159,21 @@
     }
     function scrollBottom(){ const wrap=document.getElementById('chatWrap'); requestAnimationFrame(()=>wrap.scrollTop=wrap.scrollHeight); }
     function setBusy(value){busy=value;sendButton.disabled=value;sendButton.innerHTML=value?'<span class="typing"><i></i><i></i><i></i></span>':'Ask IssuePilot&nbsp; ↑';}
+    async function checkCopilotStatus(){
+      checkCopilotButton.disabled=true;
+      copilotStatus.className='copilot-status';
+      copilotStatus.textContent='Copilot status: checking…';
+      try{
+        const response=await fetch('/copilot/status');
+        const data=await response.json();
+        if(!response.ok)throw new Error();
+        copilotStatus.classList.add(data.available?'available':'unavailable');
+        copilotStatus.textContent=`Copilot status: ${data.message}`;
+      }catch{
+        copilotStatus.classList.add('unavailable');
+        copilotStatus.textContent='Copilot status could not be checked. Verify the app and MCP connection.';
+      }finally{checkCopilotButton.disabled=false;}
+    }
     function parseGithubUrl(text){
       const match=text.match(/https?:\/\/github\.com\/([A-Za-z0-9-]{1,39})\/([A-Za-z0-9_.-]{1,100})(?:\/issues\/([1-9][0-9]*))?(?:\.git)?\/?/i);
       if(!match)return null;
@@ -287,6 +310,8 @@
       if(statusButton)checkFixStatus(statusButton.dataset.fixJob);
     });
     document.getElementById('newChat').addEventListener('click',startNewChat);
+    checkCopilotButton.addEventListener('click',checkCopilotStatus);
+    checkCopilotStatus();
     renderRecents();
     const savedActive=localStorage.getItem(ACTIVE_KEY);
     if(savedActive&&threads.some(thread=>thread.id===savedActive))openThread(savedActive);
