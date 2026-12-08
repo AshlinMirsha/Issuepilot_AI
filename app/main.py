@@ -1,6 +1,9 @@
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from pathlib import Path
 
 from app.config import settings
+from app.routes.chat import router as chat_router
 from app.routes.issues import router as issues_router
 
 app = FastAPI(
@@ -14,13 +17,15 @@ app = FastAPI(
     else None
 )
 app.include_router(issues_router)
+app.include_router(chat_router)
 
 
 @app.get("/")
 def home():
-    return {
-        "message": "Welcome to IssuePilot AI"
-    }
+    return FileResponse(
+        Path(__file__).parent / "static" / "index.html",
+        headers={"Cache-Control": "no-store"},
+    )
 
 
 @app.get("/health")

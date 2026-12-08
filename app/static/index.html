@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8fc">
+  <title>IssuePilot AI · Your triage agent</title>
+  <style>
+    :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#202438;background:#f8f9fc;font-synthesis:none}*{box-sizing:border-box}body{margin:0;min-height:100vh}.app{min-height:100vh;display:grid;grid-template-columns:258px minmax(0,1fr)}.sidebar{background:#111827;color:#e9ebf3;display:flex;flex-direction:column;padding:23px 16px 17px}.brand{display:flex;gap:11px;align-items:center;padding:2px 8px 28px;font-size:16px;font-weight:750;letter-spacing:-.3px}.brand-mark{height:34px;width:34px;display:grid;place-items:center;border-radius:11px;background:linear-gradient(145deg,#8a7dff,#5848d7);box-shadow:0 5px 18px #6254e544;color:white;font-size:18px}.new-chat{height:40px;border:1px solid #363c50;border-radius:9px;background:#202638;color:#f5f5fb;text-align:left;padding:0 12px;font:inherit;font-size:12px;font-weight:650;cursor:pointer}.new-chat:hover{background:#282f43}.side-label{margin:27px 10px 10px;color:#80899b;text-transform:uppercase;letter-spacing:1px;font-size:10px;font-weight:750}.history-item{padding:10px 11px;border-radius:8px;background:#292e42;color:#f3f3f8;font-size:12px}.side-bottom{margin-top:auto;border:1px solid #30374b;background:#1a2030;border-radius:11px;padding:13px;color:#bbc2d0;font-size:11px;line-height:1.5}.online{color:#8ce2b5;display:flex;align-items:center;gap:7px;margin-top:9px}.dot{height:7px;width:7px;background:#55d392;border-radius:50%;box-shadow:0 0 0 3px #55d39222}.main{min-width:0;display:flex;flex-direction:column;height:100vh}.topbar{height:66px;flex:0 0 66px;background:#fff;border-bottom:1px solid #e9ebf2;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(18px,4vw,54px)}.agent-info{display:flex;align-items:center;gap:11px}.agent-avatar{width:35px;height:35px;border-radius:12px;background:#efedff;color:#6659dc;display:grid;place-items:center;font-size:17px}.agent-name{font-size:13px;font-weight:700}.agent-state{font-size:10px;color:#81899a;margin-top:2px;display:flex;align-items:center;gap:5px}.state-dot{height:6px;width:6px;border-radius:50%;background:#44c583}.mode{font-size:11px;color:#747c8d;border:1px solid #e7e9ef;padding:7px 10px;border-radius:20px}.chat-wrap{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:38px 20px 20px;scroll-behavior:smooth}.chat{width:min(770px,100%);margin:auto 0}.welcome{text-align:center;padding:18px 15px 28px}.welcome-icon{width:52px;height:52px;border-radius:17px;background:linear-gradient(145deg,#e9e7ff,#f4f2ff);color:#6557dd;display:grid;place-items:center;margin:0 auto 17px;font-size:24px}.welcome h1{font-size:27px;letter-spacing:-.8px;margin:0 0 9px}.welcome p{font-size:13px;line-height:1.65;color:#7b8292;margin:0 auto;max-width:480px}.welcome .caps{font-size:10px;letter-spacing:1.4px;color:#7569dc;font-weight:750;margin-bottom:9px}.message-list{display:flex;flex-direction:column;gap:22px;padding:0 0 22px}.msg{display:flex;gap:11px;align-items:flex-start;max-width:90%;animation:rise .22s ease-out}.msg.user{align-self:flex-end;flex-direction:row-reverse}.msg-avatar{flex:0 0 30px;height:30px;width:30px;display:grid;place-items:center;border-radius:10px;background:#eceaff;color:#6558dd;font-size:14px}.msg.user .msg-avatar{background:#e8edf7;color:#526078;font-size:10px;font-weight:750}.bubble{padding:12px 15px;border-radius:4px 14px 14px 14px;background:#fff;border:1px solid #e8eaf0;color:#404759;font-size:13px;line-height:1.65;box-shadow:0 4px 14px #1f2d5307;white-space:pre-wrap}.msg.user .bubble{border:0;border-radius:14px 4px 14px 14px;background:#6659e8;color:#fff;box-shadow:0 5px 16px #6659e828}.bubble p{margin:0 0 8px}.bubble p:last-child{margin-bottom:0}.bubble strong{color:#292e40}.msg.user .bubble strong{color:white}.suggestions{display:flex;justify-content:center;flex-wrap:wrap;gap:9px;padding:0 10px 23px}.suggestion{border:1px solid #e1e3ec;border-radius:20px;background:#fff;color:#535b6d;font:inherit;font-size:11px;padding:8px 12px;cursor:pointer}.suggestion:hover{border-color:#9e96f1;color:#5f52d5;background:#faf9ff}.result-card{margin-top:12px;border:1px solid #e8e9f0;border-radius:11px;background:#fff;padding:14px 15px;min-width:min(100%,420px)}.result-top{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:11px}.result-top b{font-size:12px;color:#282e40}.pill{border-radius:20px;background:#eaf8f0;color:#287b4c;padding:5px 8px;font-size:9px;font-weight:750;white-space:nowrap}.pill.review{background:#fff4df;color:#956718}.summary{font-size:12px;line-height:1.65;color:#555d6c}.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.tag{border-radius:20px;background:#f0efff;color:#5d52c9;padding:4px 8px;font-size:10px}.tag.pri{background:#fff0ec;color:#b45441}.detail-label{font-size:9px;color:#8d93a0;letter-spacing:.8px;text-transform:uppercase;font-weight:750;margin:14px 0 6px}.reply{background:#f8f9fc;border:1px solid #edf0f5;border-radius:8px;padding:10px 11px;font-size:11px;line-height:1.6;color:#525a69;white-space:pre-wrap}.dup{font-size:11px;line-height:1.7;padding-left:17px;color:#51596a}.dup a{color:#6257d6;text-decoration:none}.warning{margin-top:10px;padding:9px 10px;border-radius:7px;background:#fff5e7;color:#92631c;font-size:10px}.typing{display:flex;align-items:center;gap:4px;padding:3px 2px}.typing i{height:5px;width:5px;border-radius:50%;background:#9b96d8;animation:bop 1s ease-in-out infinite}.typing i:nth-child(2){animation-delay:.13s}.typing i:nth-child(3){animation-delay:.26s}@keyframes bop{50%{transform:translateY(-4px);opacity:.5}}@keyframes rise{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}.composer-area{width:min(770px,calc(100% - 40px));margin:0 auto;padding:8px 0 16px}.composer{border:1px solid #dfe2eb;border-radius:14px;background:white;box-shadow:0 9px 25px #2633500b;padding:10px 11px 9px 14px;transition:.15s}.composer:focus-within{border-color:#948bed;box-shadow:0 0 0 3px #7166dd14,0 9px 25px #2633500b}.composer textarea{width:100%;resize:none;border:0;outline:0;font:inherit;font-size:13px;color:#303649;min-height:27px;max-height:120px;padding:4px 2px}.composer textarea::placeholder{color:#a1a6b2}.composer-bottom{display:flex;align-items:center;justify-content:space-between}.composer-help{font-size:10px;color:#969cab}.send{height:32px;width:34px;border:0;border-radius:9px;background:#6659e8;color:white;font-size:16px;cursor:pointer;display:grid;place-items:center}.send:disabled{opacity:.5;cursor:wait}.disclaimer{text-align:center;font-size:9px;color:#9da2ad;margin-top:9px}.mobile-new{display:none}@media(max-width:720px){.app{grid-template-columns:1fr}.sidebar{display:none}.main{height:100dvh}.topbar{height:59px;flex-basis:59px;padding:0 16px}.mode{font-size:9px}.chat-wrap{padding:25px 14px 12px}.welcome h1{font-size:23px}.welcome{padding:10px 8px 25px}.msg{max-width:96%}.bubble{font-size:12px}.composer-area{width:calc(100% - 24px);padding-bottom:11px}.composer-help{font-size:9px}}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-mark">✦</div>IssuePilot AI</div>
+      <button class="new-chat" id="newChat">＋ &nbsp;New conversation</button>
+      <div class="side-label">Workspace</div>
+      <div class="history-item">✦ &nbsp;Issue triage agent</div>
+      <div class="side-bottom">I can classify an issue, suggest priority and labels, find possible duplicates, and draft a maintainer reply.<div class="online"><span class="dot"></span> Agent ready</div></div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="agent-info"><div class="agent-avatar">✦</div><div><div class="agent-name">IssuePilot agent</div><div class="agent-state"><span class="state-dot"></span>Ready to help</div></div></div>
+        <div class="mode">Read-only GitHub access</div>
+      </header>
+      <section class="chat-wrap" id="chatWrap">
+        <div class="chat" id="chat">
+          <div class="welcome" id="welcome"><div class="welcome-icon">✦</div><div class="caps">ISSUEPILOT AI</div><h1>Hi, I’m your issue triage agent.</h1><p>Share a GitHub issue link, and I’ll investigate it with you. I can summarize the report, suggest labels and priority, check for duplicates, and draft a maintainer reply.</p></div>
+          <div class="message-list" id="messages"></div>
+          <div class="suggestions" id="suggestions">
+            <button class="suggestion" data-prompt="How do I triage an issue?">How do I triage an issue?</button>
+            <button class="suggestion" data-prompt="What can you do?">What can you do?</button>
+          </div>
+        </div>
+      </section>
+      <div class="composer-area">
+        <form class="composer" id="chatForm">
+          <textarea id="chatInput" rows="1" aria-label="Message IssuePilot" placeholder="Paste a GitHub issue link or ask me something…"></textarea>
+          <div class="composer-bottom"><span class="composer-help">Enter to send · Shift + Enter for a new line</span><button class="send" id="sendButton" type="submit" aria-label="Send message">↑</button></div>
+        </form>
+        <div class="disclaimer">IssuePilot only reads GitHub issues. Review suggestions before using them.</div>
+      </div>
+    </main>
+  </div>
+  <script>
+    const list = document.getElementById('messages');
+    const input = document.getElementById('chatInput');
+    const sendButton = document.getElementById('sendButton');
+    const welcome = document.getElementById('welcome');
+    const suggestions = document.getElementById('suggestions');
+    let pendingRepository = null;
+    let busy = false;
+    const conversation = [];
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+    }
+    function addMessage(text, role='assistant', html=false, record=true) {
+      welcome.style.display = 'none'; suggestions.style.display = 'none';
+      const row = document.createElement('div'); row.className = `msg ${role}`;
+      const avatar = document.createElement('div'); avatar.className = 'msg-avatar'; avatar.textContent = role === 'assistant' ? '✦' : 'YOU';
+      const bubble = document.createElement('div'); bubble.className = 'bubble';
+      if (html) bubble.innerHTML = text; else bubble.textContent = text;
+      row.append(avatar,bubble); list.appendChild(row);
+      if(record) conversation.push({role,content:html?text.replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim():text});
+      scrollBottom(); return row;
+    }
+    function scrollBottom(){ const wrap=document.getElementById('chatWrap'); requestAnimationFrame(()=>wrap.scrollTop=wrap.scrollHeight); }
+    function setBusy(value){busy=value;sendButton.disabled=value;sendButton.innerHTML=value?'<span class="typing"><i></i><i></i><i></i></span>':'↑';}
+    function parseGithubUrl(text){
+      const match=text.match(/https?:\/\/github\.com\/([A-Za-z0-9-]{1,39})\/([A-Za-z0-9_.-]{1,100})(?:\/issues\/([1-9][0-9]*))?(?:\.git)?\/?/i);
+      if(!match)return null;
+      return {owner:match[1],repo:match[2].replace(/\.git$/,''),issue:match[3]||null};
+    }
+    function triageCard(data, href){
+      const tags=[`<span class="tag">${escapeHtml(data.classification)}</span>`,`<span class="tag pri">${escapeHtml(data.priority)} priority</span>`,...(data.suggested_labels||[]).map(label=>`<span class="tag">${escapeHtml(label)}</span>`)].join('');
+      const duplicates=(data.potential_duplicates||[]).map(item=>`<li><a href="${escapeHtml(item.url)}" target="_blank" rel="noopener">#${escapeHtml(item.number)} · ${escapeHtml(item.title)}</a> (${Math.round(item.similarity*100)}% similar)</li>`).join('');
+      return `<div class="result-card"><div class="result-top"><b>Issue analysis</b><span class="pill ${data.manual_review_required?'review':''}">${data.manual_review_required?'Needs human review':'Triage complete'}</span></div><div class="summary">${escapeHtml(data.summary)}</div><div class="tags">${tags}</div><div class="detail-label">Suggested maintainer reply</div><div class="reply">${escapeHtml(data.maintainer_response)}</div><div class="detail-label">Possible duplicates</div>${duplicates?`<ul class="dup">${duplicates}</ul>`:'<div class="summary">No likely duplicates found.</div>'}${data.prompt_injection_warning?'<div class="warning">This issue includes text that may attempt to manipulate the agent. Review the result carefully.</div>':''}<div class="detail-label"><a href="${escapeHtml(href)}" target="_blank" rel="noopener" style="color:#6559d8;text-decoration:none">Open issue on GitHub ↗</a></div></div>`;
+    }
+    async function runTriage(repo, issue){
+      setBusy(true);
+      const typing=addMessage('<span class="typing"><i></i><i></i><i></i></span> Reviewing the issue…','assistant',true,false);
+      const href=`https://github.com/${repo.owner}/${repo.repo}/issues/${issue}`;
+      try{
+        const response=await fetch(`/issues/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}/${issue}/triage`,{method:'POST'});
+        const data=await response.json(); if(!response.ok)throw new Error(data.detail||`Request failed (${response.status})`);
+        typing.remove(); addMessage('I’ve finished reviewing the issue. Here’s what I found:');
+        addMessage(triageCard(data,href),'assistant',true,false);
+      }catch(error){
+        typing.remove();
+        const detail=error.message==='GitHub issue not found'
+          ? 'GitHub couldn’t find that issue. Check that the issue number exists in this repository. If the repository is private, confirm the configured GitHub token has access.'
+          : `${error.message}. Check the issue URL and confirm the app’s GitHub and AI provider credentials are configured.`;
+        addMessage(detail);
+      }finally{setBusy(false);}
+    }
+    async function askAgent(){
+      setBusy(true);
+      const typing=addMessage('<span class="typing"><i></i><i></i><i></i></span> Thinking…','assistant',true,false);
+      try{
+        const response=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:conversation.slice(-12)})});
+        const data=await response.json();
+        if(!response.ok)throw new Error(data.detail||`Request failed (${response.status})`);
+        typing.remove();addMessage(data.reply||'I couldn’t form a response just now. Please try again.');
+      }catch(error){
+        typing.remove();addMessage(`${error.message}. Please try again in a moment.`);
+      }finally{setBusy(false);}
+    }
+    async function handle(text){
+      const clean=text.trim();if(!clean||busy)return;
+      addMessage(clean,'user');
+      const parsed=parseGithubUrl(clean);
+      if(parsed){
+        if(parsed.issue){pendingRepository=null;await runTriage(parsed,parsed.issue);return;}
+        pendingRepository=parsed;
+        addMessage(`I found the repository <strong>${escapeHtml(parsed.owner)}/${escapeHtml(parsed.repo)}</strong>. Which issue number should I analyze? If the repository has no issues yet, there’s nothing for me to triage because I only analyze existing issues.`,'assistant',true);return;
+      }
+      if(pendingRepository&&/^#?\s*[1-9][0-9]*$/.test(clean)){
+        const issue=clean.replace(/^#?\s*/, '');const repo=pendingRepository;pendingRepository=null;await runTriage(repo,issue);return;
+      }
+      const lower=clean.toLowerCase();
+      if(pendingRepository&&/(no issues|doesn.t have (any )?issues|there is no issue|none)/.test(lower)){
+        addMessage('Understood. Since this repository has no existing issues, there’s nothing to triage yet. I can analyze an issue after one exists, but I can’t create issues or change the repository.');return;
+      }
+      if(pendingRepository){addMessage('Please send the issue number, or a direct GitHub issue link. I can only triage an issue that already exists.');return;}
+      await askAgent();
+    }
+    document.getElementById('chatForm').addEventListener('submit',event=>{event.preventDefault();const value=input.value;input.value='';input.style.height='auto';handle(value);});
+    input.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();document.getElementById('chatForm').requestSubmit();}});
+    input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,120)+'px';});
+    document.querySelectorAll('.suggestion').forEach(button=>button.addEventListener('click',()=>handle(button.dataset.prompt)));
+    document.getElementById('newChat').addEventListener('click',()=>{list.innerHTML='';conversation.length=0;pendingRepository=null;welcome.style.display='block';suggestions.style.display='flex';input.value='';input.focus();});
+  </script>
+</body>
+</html>
