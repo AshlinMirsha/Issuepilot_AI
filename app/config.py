@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     GROQ_MODEL: str | None = None
 
     GITHUB_TOKEN: SecretStr | None = None
+    GITHUB_MCP_URL: SecretStr | None = None
     APP_NAME: str = "IssuePilot AI"
     APP_ENV: str = "production"
     REQUEST_TIMEOUT: float = Field(default=20.0, gt=0, le=120)

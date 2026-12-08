@@ -30,6 +30,14 @@
     body.chatting .chat{justify-content:flex-start;padding-top:20px}body.chatting .welcome{display:none!important}body.chatting .composer-area{margin-top:auto;position:sticky;bottom:0;background:linear-gradient(0deg,#f6f2e7 78%,#f6f2e700);padding-top:18px}
     @media(max-width:720px){.app{grid-template-columns:1fr}.sidebar{display:flex;height:104px;padding:9px 12px 7px;gap:5px}.brand{padding:0 5px 3px;font-size:14px}.brand-mark{width:28px;height:28px}.new-chat{height:32px;padding:0 10px;font-size:10px}.side-label,.side-bottom{display:none}.recent-list{flex-direction:row;max-height:none;overflow:auto}.recent-item{width:auto;max-width:180px;flex:0 0 auto;padding:7px 9px;font-size:10px}.empty-recents{padding:6px 8px;white-space:nowrap}.main{height:calc(100vh - 104px);height:calc(100dvh - 104px)}.chat-wrap{padding:18px 12px 15px}.chat{min-height:100%}.welcome{padding:0 8px 18px}.welcome h1{font-size:23px}.welcome p{font-size:11px}.composer-area{width:100%}.msg{max-width:98%}.bubble{font-size:12px}.suggestions{padding-top:7px}.suggestion{font-size:9px}}
   </style>
+  <style>
+    .result-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:13px;font-size:11px}
+    .result-actions a{color:#4d7157;text-decoration:none}.result-actions a:hover{text-decoration:underline}
+    .fix-button,.status-button{border:1px solid #b8cab8;background:#e7f0e6;color:#275b39;border-radius:7px;padding:8px 11px;font:inherit;font-size:11px;font-weight:650;cursor:pointer}
+    .fix-button:hover,.status-button:hover{background:#dceadb;border-color:#8eae91}
+    .fix-status{margin-top:10px}.status-button{background:#f4f6f2}
+    @media(max-width:520px){.result-actions{align-items:flex-start;flex-direction:column}.fix-button{width:100%}}
+  </style>
 </head>
 <body>
   <div class="app">
@@ -47,7 +55,7 @@
       </header>
       <section class="chat-wrap" id="chatWrap">
         <div class="chat" id="chat">
-          <div class="welcome" id="welcome"><div class="welcome-icon"><svg viewBox="0 0 56 56" aria-hidden="true"><rect x="7" y="10" width="42" height="36" rx="13" fill="#101a1a"/><rect x="12" y="15" width="32" height="26" rx="9" fill="#172727"/><circle cx="21" cy="27" r="3" fill="#28ddb0"/><circle cx="35" cy="27" r="3" fill="#28ddb0"/><path d="M22 34q6 6 12 0" fill="none" stroke="#28ddb0" stroke-width="2.5" stroke-linecap="round"/><path d="M19 8 16 4m21 4 3-4" stroke="#101a1a" stroke-width="3" stroke-linecap="round"/></svg></div><div class="caps">ISSUEPILOT AI</div><h1>Ask IssuePilot anything</h1><p>Ask a question, or share a GitHub issue for a read-only triage.</p></div>
+          <div class="welcome" id="welcome"><div class="welcome-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19" fill="none" stroke="#315c43" stroke-width="1.7"/><path d="M17 24h14M24 17v14" stroke="#315c43" stroke-width="1.8" stroke-linecap="round"/><circle cx="24" cy="24" r="5.5" fill="#e0e9db" stroke="#315c43" stroke-width="1.4"/></svg></div><div class="caps">ISSUEPILOT AI</div><h1>Ask IssuePilot about GitHub</h1><p>Ask about Git, GitHub, or issue triage—or share an issue for a read-only review.</p></div>
           <div class="message-list" id="messages"></div>
           <div class="suggestions" id="suggestions">
             <button class="suggestion" data-prompt="How do I triage an issue?">How do I triage an issue?</button>
@@ -55,7 +63,7 @@
           </div>
           <div class="composer-area">
             <form class="composer" id="chatForm">
-              <textarea id="chatInput" rows="2" aria-label="Message IssuePilot" placeholder="Ask anything… e.g. What is RAG? Or paste a GitHub issue link."></textarea>
+              <textarea id="chatInput" rows="2" aria-label="Message IssuePilot" placeholder="Ask about GitHub, paste a repo or issue link, or ask for a fix…"></textarea>
               <div class="composer-bottom"><span class="composer-help">Enter to send · Shift + Enter for a new line</span><button class="send" id="sendButton" type="submit" aria-label="Send message">Ask IssuePilot&nbsp; ↑</button></div>
             </form>
             <div class="disclaimer">IssuePilot reads GitHub issues only. Review suggestions before using them.</div>
@@ -77,6 +85,7 @@
     let busy = false;
     let threads = loadThreads();
     let activeThreadId = null;
+    let activeIssue = null;
     let conversation = [];
 
     function loadThreads(){
@@ -103,7 +112,7 @@
     function openThread(id){
       if(busy)return;
       const thread=threads.find(item=>item.id===id);if(!thread)return;
-      activeThreadId=id;conversation=thread.context||[];pendingRepository=thread.pendingRepository||null;
+      activeThreadId=id;conversation=thread.context||[];pendingRepository=thread.pendingRepository||null;activeIssue=thread.activeIssue||null;
       list.replaceChildren();
       for(const item of thread.items)addMessage(item.content,item.role,false,false);
       document.body.classList.toggle('chatting',thread.items.length>0);
@@ -111,7 +120,7 @@
       persist();renderRecents();scrollBottom();input.focus();
     }
     function startNewChat(){
-      activeThreadId=null;conversation=[];pendingRepository=null;list.replaceChildren();document.body.classList.remove('chatting');welcome.style.display='block';suggestions.style.display='flex';input.value='';input.style.height='auto';persist();renderRecents();input.focus();
+      activeThreadId=null;conversation=[];pendingRepository=null;activeIssue=null;list.replaceChildren();document.body.classList.remove('chatting');welcome.style.display='block';suggestions.style.display='flex';input.value='';input.style.height='auto';persist();renderRecents();input.focus();
     }
 
     function escapeHtml(value) {
@@ -124,11 +133,11 @@
       document.body.classList.add('chatting');
       welcome.style.display = 'none'; suggestions.style.display = 'none';
       if(record&&role==='user'&&!activeThreadId){
-        const thread={id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random()),title:text.trim().replace(/\s+/g,' ').slice(0,42)||'New chat',items:[],context:[],pendingRepository:null,updatedAt:Date.now()};
+        const thread={id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random()),title:text.trim().replace(/\s+/g,' ').slice(0,42)||'New chat',items:[],context:[],pendingRepository:null,activeIssue:null,updatedAt:Date.now()};
         threads.unshift(thread);activeThreadId=thread.id;conversation=thread.context;
       }
       const row = document.createElement('div'); row.className = `msg ${role}`;
-      const avatar = document.createElement('div'); avatar.className = 'msg-avatar'; avatar.textContent = role === 'assistant' ? '✦' : 'YOU';
+      const avatar = document.createElement('div'); avatar.className = 'msg-avatar'; avatar.textContent = role === 'assistant' ? 'IP' : 'YOU';
       const bubble = document.createElement('div'); bubble.className = 'bubble';
       if (html) bubble.innerHTML = text; else bubble.textContent = text;
       row.append(avatar,bubble); list.appendChild(row);
@@ -136,12 +145,12 @@
         const content=html?htmlToText(text):text;
         conversation.push({role,content});
         const thread=threads.find(item=>item.id===activeThreadId);
-        if(thread){thread.items.push({role,content});thread.context=conversation;thread.pendingRepository=pendingRepository;thread.updatedAt=Date.now();persist();renderRecents();}
+        if(thread){thread.items.push({role,content});thread.context=conversation;thread.pendingRepository=pendingRepository;thread.activeIssue=activeIssue;thread.updatedAt=Date.now();persist();renderRecents();}
       }
       scrollBottom(); return row;
     }
     function scrollBottom(){ const wrap=document.getElementById('chatWrap'); requestAnimationFrame(()=>wrap.scrollTop=wrap.scrollHeight); }
-    function setBusy(value){busy=value;sendButton.disabled=value;sendButton.innerHTML=value?'<span class="typing"><i></i><i></i><i></i></span>':'↑';}
+    function setBusy(value){busy=value;sendButton.disabled=value;sendButton.innerHTML=value?'<span class="typing"><i></i><i></i><i></i></span>':'Ask IssuePilot&nbsp; ↑';}
     function parseGithubUrl(text){
       const match=text.match(/https?:\/\/github\.com\/([A-Za-z0-9-]{1,39})\/([A-Za-z0-9_.-]{1,100})(?:\/issues\/([1-9][0-9]*))?(?:\.git)?\/?/i);
       if(!match)return null;
@@ -150,24 +159,88 @@
     function triageCard(data, href){
       const tags=[`<span class="tag">${escapeHtml(data.classification)}</span>`,`<span class="tag pri">${escapeHtml(data.priority)} priority</span>`,...(data.suggested_labels||[]).map(label=>`<span class="tag">${escapeHtml(label)}</span>`)].join('');
       const duplicates=(data.potential_duplicates||[]).map(item=>`<li><a href="${escapeHtml(item.url)}" target="_blank" rel="noopener">#${escapeHtml(item.number)} · ${escapeHtml(item.title)}</a> (${Math.round(item.similarity*100)}% similar)</li>`).join('');
-      return `<div class="result-card"><div class="result-top"><b>Issue analysis</b><span class="pill ${data.manual_review_required?'review':''}">${data.manual_review_required?'Needs human review':'Triage complete'}</span></div><div class="summary">${escapeHtml(data.summary)}</div><div class="tags">${tags}</div><div class="detail-label">Suggested maintainer reply</div><div class="reply">${escapeHtml(data.maintainer_response)}</div><div class="detail-label">Possible duplicates</div>${duplicates?`<ul class="dup">${duplicates}</ul>`:'<div class="summary">No likely duplicates found.</div>'}${data.prompt_injection_warning?'<div class="warning">This issue includes text that may attempt to manipulate the agent. Review the result carefully.</div>':''}<div class="detail-label"><a href="${escapeHtml(href)}" target="_blank" rel="noopener" style="color:#6559d8;text-decoration:none">Open issue on GitHub ↗</a></div></div>`;
+      return `<div class="result-card"><div class="result-top"><b>Issue #${escapeHtml(data.issue_number||'')} · ${escapeHtml(data.issue_title||'Issue analysis')}</b><span class="pill ${data.manual_review_required?'review':''}">${data.manual_review_required?'Needs human review':'Triage complete'}</span></div><div class="summary">${escapeHtml(data.summary)}</div><div class="tags">${tags}</div><div class="detail-label">Suggested maintainer reply</div><div class="reply">${escapeHtml(data.maintainer_response)}</div><div class="detail-label">Possible duplicates</div>${duplicates?`<ul class="dup">${duplicates}</ul>`:'<div class="summary">No likely duplicates found.</div>'}${data.prompt_injection_warning?'<div class="warning">This issue includes text that may attempt to manipulate the agent. Review the result carefully.</div>':''}<div class="result-actions"><a href="${escapeHtml(href)}" target="_blank" rel="noopener">Open issue on GitHub ↗</a><button class="fix-button" type="button" data-fix-issue>Ask Copilot to fix this</button></div></div>`;
+    }
+    async function findLatestIssue(repo){
+      setBusy(true);
+      const typing=addMessage('<span class="typing"><i></i><i></i><i></i></span> Finding the latest open issue…','assistant',true,false);
+      try{
+        const response=await fetch(`/issues/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}/latest-open`);
+        const data=await response.json();if(!response.ok)throw new Error(data.detail||`Request failed (${response.status})`);
+        activeIssue={owner:repo.owner,repo:repo.repo,issue_number:data.issue_number,title:data.title};
+        typing.remove();addMessage(`I found the latest open issue, #${data.issue_number}: ${data.title}. I’ll review it now.`);
+      }catch(error){
+        typing.remove();
+        const message=error.message==='No open issues found in this repository'
+          ? 'I couldn’t find an open issue in that repository. I can only triage or fix an issue that already exists.'
+          : `${error.message}. Check that the repository is accessible to the configured GitHub token.`;
+        addMessage(message);setBusy(false);return;
+      }
+      setBusy(false);
+      await runTriage(repo,activeIssue.issue_number);
     }
     async function runTriage(repo, issue){
+      if(issue&&(!activeIssue||activeIssue.owner!==repo.owner||activeIssue.repo!==repo.repo||activeIssue.issue_number!==Number(issue)))activeIssue={owner:repo.owner,repo:repo.repo,issue_number:Number(issue),title:''};
       setBusy(true);
-      const typing=addMessage('<span class="typing"><i></i><i></i><i></i></span> Reviewing the issue…','assistant',true,false);
-      const href=`https://github.com/${repo.owner}/${repo.repo}/issues/${issue}`;
+      const typing=addMessage(issue?'<span class="typing"><i></i><i></i><i></i></span> Reviewing the issue…':'<span class="typing"><i></i><i></i><i></i></span> Finding the latest open issue…','assistant',true,false);
       try{
-        const response=await fetch(`/issues/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}/${issue}/triage`,{method:'POST'});
+        const endpoint=issue?`/issues/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}/${issue}/triage`:`/issues/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}/triage-latest`;
+        const response=await fetch(endpoint,{method:'POST'});
         const data=await response.json(); if(!response.ok)throw new Error(data.detail||`Request failed (${response.status})`);
-        typing.remove(); addMessage('I’ve finished reviewing the issue. Here’s what I found:');
+        const issueNumber=data.issue_number||issue;
+        activeIssue={owner:repo.owner,repo:repo.repo,issue_number:Number(issueNumber),title:data.issue_title||''};
+        const href=`https://github.com/${repo.owner}/${repo.repo}/issues/${issueNumber}`;
+        typing.remove(); addMessage(issue? 'I’ve finished reviewing the issue. Here’s what I found:' : `I found the latest open issue, #${issueNumber}${data.issue_title?` — ${data.issue_title}`:''}. Here’s my review:`);
         addMessage(triageCard(data,href),'assistant',true,true);
       }catch(error){
         typing.remove();
-        const detail=error.message==='GitHub issue not found'
+        const detail=error.message==='No open issues found in this repository'
+          ? 'I couldn’t find an open issue in that repository to review. If it has no issues yet, create one on GitHub first; I only read existing issues.'
+          : error.message==='Issue was found, but AI analysis failed'
+          ? 'I found the issue, but the AI service couldn’t finish the analysis. Check that the configured NVIDIA key and model are active, or that the Groq fallback key and model are valid and available.'
+          : error.message==='GitHub issue not found'
           ? 'GitHub couldn’t find that issue. Check that the issue number exists in this repository. If the repository is private, confirm the configured GitHub token has access.'
           : `${error.message}. Check the issue URL and confirm the app’s GitHub and AI provider credentials are configured.`;
         addMessage(detail);
       }finally{setBusy(false);}
+    }
+    function isExplicitFixRequest(text){
+      const value=text.trim().toLowerCase();
+      if(/^(how|why|what|should i|explain)\b/.test(value))return false;
+      const verb=/\b(fix|implement|resolve|repair|patch|address)\b/.test(value);
+      const imperative=/^(please\s+)?(fix|implement|resolve|repair|patch|address)\b/.test(value);
+      const request=/\b(please|can you|could you|i want you to|go ahead and|do it)\b/.test(value)||/\bfix (it|this|the issue)\b/.test(value);
+      return verb&&(imperative||request);
+    }
+    async function submitFix(issue,prompt){
+      if(!issue){addMessage('Share a GitHub issue or repository first so I know what to fix.');return;}
+      setBusy(true);
+      const typing=addMessage('<span class="typing"><i></i><i></i><i></i></span> Asking GitHub Copilot to prepare a fix…','assistant',true,false);
+      try{
+        const response=await fetch(`/issues/${encodeURIComponent(issue.owner)}/${encodeURIComponent(issue.repo)}/${issue.issue_number}/fix`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt})});
+        const data=await response.json();if(!response.ok)throw new Error(data.detail||`Request failed (${response.status})`);
+        typing.remove();
+        const result=data.pull_request_url?`Copilot opened a pull request: <a href="${escapeHtml(data.pull_request_url)}" target="_blank" rel="noopener">Review the pull request ↗</a>`:escapeHtml(data.message);
+        const statusButton=data.job_id?`<div class="fix-status"><button type="button" class="status-button" data-fix-job="${escapeHtml(data.job_id)}">Check fix status</button></div>`:'';
+        addMessage(`${result}${statusButton}`,'assistant',true);
+      }catch(error){
+        typing.remove();
+        addMessage(`I couldn’t start the fix task: ${error.message}. Check that GitHub MCP is configured and the token can use Copilot coding agent.`);
+      }finally{setBusy(false);}
+    }
+    async function checkFixStatus(jobId){
+      if(!activeIssue||busy)return;
+      setBusy(true);
+      const typing=addMessage('<span class="typing"><i></i><i></i><i></i></span> Checking the fix status…','assistant',true,false);
+      try{
+        const issue=activeIssue;
+        const response=await fetch(`/issues/${encodeURIComponent(issue.owner)}/${encodeURIComponent(issue.repo)}/fix-jobs/${encodeURIComponent(jobId)}`);
+        const data=await response.json();if(!response.ok)throw new Error(data.detail||`Request failed (${response.status})`);
+        typing.remove();
+        const content=data.pull_request_url?`${escapeHtml(data.message)} <a href="${escapeHtml(data.pull_request_url)}" target="_blank" rel="noopener">Review the pull request ↗</a>`:escapeHtml(data.message);
+        addMessage(content,'assistant',true);
+      }catch(error){typing.remove();addMessage(`I couldn’t check the fix status: ${error.message}.`);}
+      finally{setBusy(false);}
     }
     async function askAgent(){
       setBusy(true);
@@ -186,10 +259,13 @@
       addMessage(clean,'user');
       const parsed=parseGithubUrl(clean);
       if(parsed){
+        activeIssue=null;
         if(parsed.issue){pendingRepository=null;await runTriage(parsed,parsed.issue);return;}
-        pendingRepository=parsed;
-        addMessage(`I found the repository <strong>${escapeHtml(parsed.owner)}/${escapeHtml(parsed.repo)}</strong>. Which issue number should I analyze? If the repository has no issues yet, there’s nothing for me to triage because I only analyze existing issues.`,'assistant',true);return;
+        pendingRepository=null;
+        addMessage(`I found <strong>${escapeHtml(parsed.owner)}/${escapeHtml(parsed.repo)}</strong>. I’ll look for the most recently updated open issue and review it.`,'assistant',true);
+        await findLatestIssue(parsed);return;
       }
+      if(activeIssue&&isExplicitFixRequest(clean)){await submitFix(activeIssue,clean);return;}
       if(pendingRepository&&/^#?\s*[1-9][0-9]*$/.test(clean)){
         const issue=clean.replace(/^#?\s*/, '');const repo=pendingRepository;pendingRepository=null;await runTriage(repo,issue);return;
       }
@@ -204,6 +280,12 @@
     input.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();document.getElementById('chatForm').requestSubmit();}});
     input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,120)+'px';});
     document.querySelectorAll('.suggestion').forEach(button=>button.addEventListener('click',()=>handle(button.dataset.prompt)));
+    list.addEventListener('click',event=>{
+      const fixButton=event.target.closest('[data-fix-issue]');
+      if(fixButton&&activeIssue){handle(`Please fix issue #${activeIssue.issue_number} and prepare a pull request.`);return;}
+      const statusButton=event.target.closest('[data-fix-job]');
+      if(statusButton)checkFixStatus(statusButton.dataset.fixJob);
+    });
     document.getElementById('newChat').addEventListener('click',startNewChat);
     renderRecents();
     const savedActive=localStorage.getItem(ACTIVE_KEY);

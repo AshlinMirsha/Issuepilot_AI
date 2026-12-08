@@ -70,15 +70,15 @@ class GitHubService:
             raise ValueError("GitHub resource is not an issue")
         return issue
 
-    async def list_issues(self, owner: str, repo: str, *, exclude_number: int | None = None, max_pages: int = 3, per_page: int = 100) -> list[dict]:
+    async def list_issues(self, owner: str, repo: str, *, exclude_number: int | None = None, state: str = "all", max_pages: int = 3, per_page: int = 100) -> list[dict]:
         validate_repository(owner, repo)
-        if not 1 <= max_pages <= 5 or not 1 <= per_page <= 100:
+        if state not in {"all", "open", "closed"} or not 1 <= max_pages <= 5 or not 1 <= per_page <= 100:
             raise ValueError("Invalid pagination limits")
         found: list[dict] = []
         for page in range(1, max_pages + 1):
             response = await self._get(
                 f"{API_ROOT}/repos/{owner}/{repo}/issues",
-                {"state": "all", "per_page": per_page, "page": page, "sort": "updated", "direction": "desc"},
+                {"state": state, "per_page": per_page, "page": page, "sort": "updated", "direction": "desc"},
             )
             try:
                 items = response.json()

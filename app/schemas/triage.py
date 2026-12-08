@@ -34,6 +34,16 @@ class TriageResponse(BaseModel):
     workflow_status: Literal["completed", "needs_review"]
     prompt_injection_warning: bool
     manual_review_required: bool
+    issue_number: int | None = Field(default=None, gt=0)
+    issue_title: str | None = Field(default=None, max_length=500)
+
+
+class IssueSelectionResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    issue_number: int = Field(gt=0)
+    title: str = Field(min_length=1, max_length=500)
+    url: str = Field(min_length=1, max_length=2048)
 
 
 class TriageResult(BaseModel):
