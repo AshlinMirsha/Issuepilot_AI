@@ -10,8 +10,10 @@ Use Python 3.11 or newer, then install `requirements.txt`. Copy `.env.example` t
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-uvicorn app.main:app --reload
+uvicorn app.main:app --reload --reload-include .env
 ```
+
+The app reads `.env` when the server process starts. In development, the command above watches `.env` and restarts the server when it changes; in other run modes, restart the server after editing credentials. Shell environment variables take precedence over values in `.env`.
 
 The API docs are available at `/docs` when `APP_ENV=development`.
 
