@@ -33,6 +33,14 @@ In the chat UI, after reviewing an issue, explicitly ask IssuePilot to fix it or
 
 If GitHub MCP rejects a fix request, check that Copilot coding agent is enabled for the repository and that the configured GitHub token has permission to start coding-agent tasks and create pull requests. MCP errors are shown in the chat when the server provides a safe explanation.
 
+Check whether the configured MCP server is reachable and advertises the Copilot coding-agent tool:
+
+```sh
+curl http://localhost:8000/copilot/status
+```
+
+The response includes an `available` boolean. This checks MCP connectivity and tool availability; it does not verify Copilot is enabled or authorized for a particular repository.
+
 The equivalent API request is:
 
 ```sh
