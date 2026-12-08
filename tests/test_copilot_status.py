@@ -73,5 +73,5 @@ def test_copilot_status_endpoint_reports_unconfigured_server(monkeypatch):
     assert response.status_code == 200
     assert response.json() == {
         "available": False,
-        "message": "GitHub MCP is not configured",
+        "message": "GitHub Copilot availability could not be verified. Check GitHub MCP configuration and connectivity.",
     }

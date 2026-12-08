@@ -10,8 +10,11 @@ router = APIRouter(prefix="/copilot", tags=["Copilot"])
 async def copilot_status():
     try:
         available = await GitHubMCPService().check_copilot()
-    except GitHubMCPError as exc:
-        return {"available": False, "message": str(exc)}
+    except GitHubMCPError:
+        return {
+            "available": False,
+            "message": "GitHub Copilot availability could not be verified. Check GitHub MCP configuration and connectivity.",
+        }
 
     if available:
         return {
