@@ -1,0 +1,24 @@
+from fastapi import APIRouter
+
+from app.services.github_mcp_service import GitHubMCPError, GitHubMCPService
+
+
+router = APIRouter(prefix="/copilot", tags=["Copilot"])
+
+
+@router.get("/status")
+async def copilot_status():
+    try:
+        available = await GitHubMCPService().check_copilot()
+    except GitHubMCPError as exc:
+        return {"available": False, "message": str(exc)}
+
+    if available:
+        return {
+            "available": True,
+            "message": "GitHub Copilot coding agent is available through the configured MCP server.",
+        }
+    return {
+        "available": False,
+        "message": "GitHub Copilot coding agent is not available through the configured MCP server.",
+    }

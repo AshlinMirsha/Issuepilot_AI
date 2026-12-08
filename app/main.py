@@ -4,6 +4,7 @@ from pathlib import Path
 
 from app.config import settings
 from app.routes.chat import router as chat_router
+from app.routes.copilot import router as copilot_router
 from app.routes.issues import router as issues_router
 
 app = FastAPI(
@@ -18,6 +19,7 @@ app = FastAPI(
 )
 app.include_router(issues_router)
 app.include_router(chat_router)
+app.include_router(copilot_router)
 
 
 @app.get("/")
