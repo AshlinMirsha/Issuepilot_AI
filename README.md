@@ -43,3 +43,13 @@ The response contains classification, priority, summary, suggested labels, a dra
 Similarity is calculated with TF-IDF and cosine similarity. TF-IDF gives more weight to terms that are distinctive in a set of issue texts; cosine similarity compares the direction of the resulting text vectors, from 0 (little overlap) to 1 (very similar). It is a lexical similarity score, not a probability that two issues are duplicates.
 
 Duplicate detection reads at most three pages of 100 issues and returns at most five ranked candidates. Detection failures are represented as `unavailable` so clients do not confuse an outage with an empty result. All GitHub operations in this workflow are read-only.
+
+👩‍💻 Author
+
+Ashlin Mirsha R K
+
+B.Tech Computer Science and Engineering
+
+Karunya Institute of Technology and Sciences
+
+⭐ If you find this project interesting, consider giving it a star!
