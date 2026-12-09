@@ -4,7 +4,7 @@ import logging
 import re
 
 from mcp import ClientSession
-from mcp.client.streamable_http import streamablehttp_client
+from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
 
 from app.config import settings
 
@@ -25,13 +25,27 @@ class GitHubMCPService:
             headers["Authorization"] = f"Bearer {settings.GITHUB_TOKEN.get_secret_value()}"
         return settings.GITHUB_MCP_URL.get_secret_value(), headers
 
+    async def check_copilot(self) -> bool:
+        url, headers = self._configuration()
+        try:
+            async with create_mcp_http_client(headers=headers or None) as http_client:
+                async with streamable_http_client(url, http_client=http_client) as (read_stream, write_stream):
+                    async with ClientSession(read_stream, write_stream) as session:
+                        await session.initialize()
+                        result = await session.list_tools()
+        except Exception as exc:
+            logger.warning("GitHub MCP capability check failed (%s)", type(exc).__name__)
+            raise GitHubMCPError("GitHub MCP request failed") from None
+        return any(tool.name == "create_pull_request_with_copilot" for tool in result.tools)
+
     async def _call(self, tool_name: str, arguments: dict) -> tuple[object, str]:
         url, headers = self._configuration()
         try:
-            async with streamablehttp_client(url, headers=headers or None) as (read_stream, write_stream, _):
-                async with ClientSession(read_stream, write_stream) as session:
-                    await session.initialize()
-                    result = await session.call_tool(tool_name, arguments)
+            async with create_mcp_http_client(headers=headers or None) as http_client:
+                async with streamable_http_client(url, http_client=http_client) as (read_stream, write_stream):
+                    async with ClientSession(read_stream, write_stream) as session:
+                        await session.initialize()
+                        result = await session.call_tool(tool_name, arguments)
         except Exception as exc:
             logger.warning("GitHub MCP call failed (%s)", type(exc).__name__)
             raise GitHubMCPError("GitHub MCP request failed") from None
