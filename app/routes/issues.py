@@ -1,6 +1,6 @@
 import httpx
 
-from fastapi import APIRouter, HTTPException, Path
+from fastapi import APIRouter, Depends, HTTPException, Path
 from app.agents.workflow import agent
 from app.services.github_service import GitHubService
 from app.schemas.triage import IssueSelectionResponse, TriageResponse
@@ -11,6 +11,11 @@ router = APIRouter(
     prefix="/issues",
     tags=["Issues"]
 )
+
+
+def require_github_operator() -> None:
+    # Without operator authentication, public callers cannot use the service token.
+    raise HTTPException(status_code=403, detail="GitHub fix actions are disabled")
 
 @router.post(
     "/{owner}/{repo}/{issue_number}/triage",
@@ -176,7 +181,8 @@ async def select_latest_open_issue(
         raise HTTPException(status_code=502, detail="Could not read the latest open issue") from None
 
 
-@router.post("/{owner}/{repo}/{issue_number}/fix", response_model=FixResponse)
+@router.post("/{owner}/{repo}/{issue_number}/fix", response_model=FixResponse,
+             dependencies=[Depends(require_github_operator)])
 async def request_issue_fix(
     request: FixRequest,
     owner: str = Path(pattern=r"^[A-Za-z0-9-]{1,39}$"),
@@ -184,7 +190,7 @@ async def request_issue_fix(
     issue_number: int = Path(gt=0),
 ):
     try:
-        issue = await GitHubService().get_issue(owner, repo, issue_number)
+        issue = await GitHubService(use_service_token=True).get_issue(owner, repo, issue_number)
         if issue.get("state") != "open":
             raise HTTPException(status_code=409, detail="Only open issues can be sent for a fix")
         title = issue.get("title")
@@ -228,7 +234,8 @@ async def request_issue_fix(
         raise HTTPException(status_code=502, detail="Unable to start the GitHub fix task") from None
 
 
-@router.get("/{owner}/{repo}/fix-jobs/{job_id}", response_model=FixJobStatusResponse)
+@router.get("/{owner}/{repo}/fix-jobs/{job_id}", response_model=FixJobStatusResponse,
+            dependencies=[Depends(require_github_operator)])
 async def get_issue_fix_status(
     owner: str = Path(pattern=r"^[A-Za-z0-9-]{1,39}$"),
     repo: str = Path(pattern=r"^[A-Za-z0-9_.-]{1,100}$"),

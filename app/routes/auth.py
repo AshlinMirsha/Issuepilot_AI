@@ -1,0 +1,351 @@
+"""Google authorization code flow and signed application sessions."""
+import base64
+import hashlib
+import re
+import secrets
+from collections import OrderedDict
+from datetime import datetime, timedelta, timezone
+from threading import Lock
+from time import monotonic
+from urllib.parse import parse_qs, urlencode, urlsplit
+
+import httpx
+import jwt
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import RedirectResponse
+from sqlalchemy.exc import SQLAlchemyError
+from starlette.concurrency import run_in_threadpool
+
+from app.config import settings
+from app.database import account_database_url, add_account, find_account
+from app.services import supabase_auth
+
+router = APIRouter(prefix="/auth", include_in_schema=False)
+SESSION_COOKIE = "issuepilot_session"
+FLOW_COOKIE = "issuepilot_google"
+FORM_COOKIE = "issuepilot_form"
+SESSION_SECONDS = 8 * 60 * 60
+FLOW_SECONDS = 10 * 60
+EMAIL_PATTERN = re.compile(r"[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+")
+attempts: OrderedDict[str, tuple[float, int]] = OrderedDict()
+attempts_lock = Lock()
+
+
+def signing_key() -> str:
+    return settings.SESSION_SECRET.get_secret_value() if settings.SESSION_SECRET else ""
+
+
+def auth_enabled() -> bool:
+    try:
+        uri = urlsplit(settings.GOOGLE_REDIRECT_URI or "")
+    except ValueError:
+        return False
+    secure_uri = uri.scheme == "https" or (
+        uri.scheme == "http" and uri.hostname in {"localhost", "127.0.0.1"}
+    )
+    return bool(
+        settings.GOOGLE_CLIENT_ID and settings.GOOGLE_CLIENT_SECRET
+        and len(signing_key()) >= 32 and secure_uri and uri.hostname
+        and not (uri.query or uri.fragment or uri.username)
+        and uri.path == "/auth/google/callback"
+    )
+
+
+def encode_cookie(purpose: str, value: str, lifetime: int, **claims: str) -> str:
+    return jwt.encode({
+        **claims, "sub": value, "aud": purpose,
+        "exp": datetime.now(timezone.utc) + timedelta(seconds=lifetime),
+    }, signing_key(), algorithm="HS256")
+
+
+def read_cookie(request: Request, name: str) -> dict:
+    token = request.cookies.get(name)
+    if not token or len(signing_key()) < 32:
+        return {}
+    try:
+        return jwt.decode(token, signing_key(), algorithms=["HS256"], audience=name,
+                          options={"require": ["exp", "sub", "aud"]})
+    except jwt.InvalidTokenError:
+        return {}
+
+
+def current_subject(request: Request) -> str | None:
+    session = read_cookie(request, SESSION_COOKIE)
+    if supabase_auth.selected():
+        config = supabase_auth.config()
+        if not config or session.get("issuer") != config.auth_url:
+            return None
+    elif session.get("issuer"):
+        return None
+    return session.get("sub")
+
+
+def require_session(request: Request) -> str:
+    subject = current_subject(request)
+    if not subject:
+        raise HTTPException(status_code=401, detail="Sign in to continue")
+    return subject
+
+
+def cookie_options(request: Request) -> dict:
+    return {
+        "httponly": True, "samesite": "lax",
+        "secure": request.url.scheme == "https" or request.url.hostname not in {"localhost", "127.0.0.1"},
+    }
+
+
+def redirect(location: str) -> RedirectResponse:
+    return RedirectResponse(location, status_code=303, headers={
+        "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
+    })
+
+
+def set_session(request: Request, response: RedirectResponse, subject: str,
+                *, lifetime: int = SESSION_SECONDS, **claims: str) -> None:
+    response.set_cookie(SESSION_COOKIE, encode_cookie(SESSION_COOKIE, subject, lifetime, **claims),
+                        max_age=lifetime, **cookie_options(request))
+
+
+def form_token(request: Request) -> str:
+    return read_cookie(request, FORM_COOKIE).get("sub") or secrets.token_urlsafe(32)
+
+
+def new_pkce() -> tuple[str, str]:
+    verifier = secrets.token_urlsafe(48)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    return verifier, challenge
+
+
+def set_supabase_flow(request: Request, response: RedirectResponse, verifier: str,
+                      account_path: str, lifetime: int = FLOW_SECONDS) -> None:
+    token = encode_cookie(FLOW_COOKIE, "supabase", lifetime, verifier=verifier, account_path=account_path)
+    response.set_cookie(FLOW_COOKIE, token, max_age=lifetime, **cookie_options(request))
+
+
+def supabase_session(request: Request, response: RedirectResponse, config: supabase_auth.SupabaseConfig,
+                     data: dict) -> bool:
+    identity = supabase_auth.session_identity(data)
+    if not identity:
+        return False
+    subject, expires_in = identity
+    set_session(request, response, f"supabase:{subject}", lifetime=min(expires_in, SESSION_SECONDS),
+                issuer=config.auth_url)
+    response.headers["location"] = "/workspace"
+    return True
+
+
+async def supabase_password(request: Request, config: supabase_auth.SupabaseConfig,
+                            email: str, password: str, profile: dict[str, str] | None) -> RedirectResponse:
+    page = "/signup" if profile is not None else "/signin"
+    payload: dict[str, object] = {"email": email, "password": password}
+    try:
+        if profile is not None:
+            verifier, challenge = new_pkce()
+            payload.update(data=profile, code_challenge=challenge, code_challenge_method="s256")
+            data = await supabase_auth.post(config, "signup", payload, redirect_to=config.callback_url)
+        else:
+            data = await supabase_auth.post(config, "token", payload, grant_type="password")
+    except supabase_auth.SupabaseAuthError as exc:
+        problem = exc.code
+        if problem == "rejected":
+            problem = "signup-failed" if profile is not None else "invalid-credentials"
+        return redirect(f"{page}?auth={problem}")
+
+    response = redirect("/signin?auth=check-email" if profile is not None else "/signin?auth=invalid-credentials")
+    if supabase_session(request, response, config, data):
+        response.delete_cookie(FORM_COOKIE, **cookie_options(request))
+    elif profile is not None:
+        set_supabase_flow(request, response, verifier, "/signup", lifetime=24 * 60 * 60)
+    return response
+
+
+def allow_attempt(client: str) -> bool:
+    now = monotonic()
+    with attempts_lock:
+        since, count = attempts.get(client, (now, 0))
+        if now - since >= 60:
+            since, count = now, 0
+        if count >= 10:
+            return False
+        attempts[client] = since, count + 1
+        attempts.move_to_end(client)
+        if len(attempts) > 4096:
+            attempts.popitem(last=False)
+    return True
+
+
+def password_digest(password: str, salt: bytes) -> bytes:
+    return hashlib.pbkdf2_hmac("sha256", password.encode(), salt, 600_000)
+
+
+def authenticate_password(url: str, email: str, password: str) -> str | None:
+    account = find_account(url, email)
+    digest = password_digest(password, account.password_salt if account else bytes(16))
+    if account and secrets.compare_digest(digest, account.password_hash):
+        return account.id
+    return None
+
+
+def register_password(url: str, email: str, password: str, name: str, education: str) -> str | None:
+    subject = secrets.token_hex(16)
+    salt = secrets.token_bytes(16)
+    created = add_account(url, id=subject, email=email, name=name, education=education,
+                          password_salt=salt, password_hash=password_digest(password, salt))
+    return subject if created else None
+
+
+@router.post("/signin")
+@router.post("/signup")
+async def password_account(request: Request):
+    signup = request.url.path == "/auth/signup"
+    page = "/signup" if signup else "/signin"
+    config = supabase_auth.config()
+    url = account_database_url() if not supabase_auth.selected() else None
+    if not (config or url) or len(signing_key()) < 32:
+        return redirect(f"{page}?auth=password-unavailable")
+    if request.headers.get("content-type", "").split(";", 1)[0] != "application/x-www-form-urlencoded":
+        return redirect(f"{page}?auth=invalid-form")
+    body = bytearray()
+    async for chunk in request.stream():
+        if len(body) + len(chunk) > 8192:
+            return redirect(f"{page}?auth=invalid-form")
+        body.extend(chunk)
+    try:
+        fields = parse_qs(body.decode(), max_num_fields=6, errors="strict")
+    except ValueError:
+        return redirect(f"{page}?auth=invalid-form")
+
+    def field(name: str) -> str:
+        values = fields.get(name, [])
+        return values[0] if len(values) == 1 else ""
+
+    expected = read_cookie(request, FORM_COOKIE).get("sub")
+    if not expected or not secrets.compare_digest(field("csrf_token").encode(), expected.encode()):
+        return redirect(f"{page}?auth=invalid-form")
+    if not allow_attempt(request.client.host if request.client else "unknown"):
+        return redirect(f"{page}?auth=rate-limited")
+
+    email, password = field("email").strip().casefold(), field("password")
+    if not (len(email) <= 254 and EMAIL_PATTERN.fullmatch(email) and 1 <= len(password) <= 128):
+        return redirect(f"{page}?auth={'invalid-form' if signup else 'invalid-credentials'}")
+    profile = None
+    if signup:
+        name, education = field("name").strip(), field("education").strip()
+        if not (1 <= len(name) <= 120 and 1 <= len(education) <= 120 and len(password) >= 15):
+            return redirect(f"{page}?auth=invalid-form")
+        if password != field("confirm_password"):
+            return redirect(f"{page}?auth=password-mismatch")
+        profile = {"full_name": name, "education": education}
+    if config:
+        return await supabase_password(request, config, email, password, profile)
+
+    try:
+        if profile:
+            subject = await run_in_threadpool(register_password, url, email, password, name, education)
+        else:
+            subject = await run_in_threadpool(authenticate_password, url, email, password)
+    except (SQLAlchemyError, OSError, ImportError):
+        return redirect(f"{page}?auth=password-unavailable")
+    if not subject:
+        return redirect(f"{page}?auth={'signup-failed' if signup else 'invalid-credentials'}")
+    response = redirect("/workspace")
+    set_session(request, response, f"password:{subject}")
+    response.delete_cookie(FORM_COOKIE, **cookie_options(request))
+    return response
+
+
+@router.get("/google")
+def start_google_login(request: Request, mode: str = "signin"):
+    account_path = "/signup" if mode == "signup" else "/signin"
+    if supabase_auth.selected():
+        config = supabase_auth.config()
+        if not config or len(signing_key()) < 32:
+            return redirect(f"{account_path}?auth=unavailable")
+        verifier, challenge = new_pkce()
+        params = urlencode({"provider": "google", "redirect_to": config.callback_url,
+                            "code_challenge": challenge, "code_challenge_method": "s256"})
+        response = redirect(f"{config.auth_url}/authorize?{params}")
+        set_supabase_flow(request, response, verifier, account_path)
+        return response
+    if not auth_enabled():
+        return redirect(f"{account_path}?auth=unavailable")
+    state = secrets.token_urlsafe(32)
+    verifier, challenge = new_pkce()
+    params = urlencode({
+        "client_id": settings.GOOGLE_CLIENT_ID,
+        "redirect_uri": settings.GOOGLE_REDIRECT_URI,
+        "response_type": "code", "scope": "openid", "state": state,
+        "code_challenge": challenge, "code_challenge_method": "S256",
+        "prompt": "select_account",
+    })
+    response = redirect(f"https://accounts.google.com/o/oauth2/v2/auth?{params}")
+    response.set_cookie(FLOW_COOKIE, encode_cookie(FLOW_COOKIE, state, FLOW_SECONDS,
+                                                  verifier=verifier, account_path=account_path),
+                        max_age=FLOW_SECONDS, **cookie_options(request))
+    return response
+
+
+@router.get("/google/callback")
+async def google_callback(request: Request, code: str = "", state: str = ""):
+    if supabase_auth.selected() or not auth_enabled():
+        return redirect("/signin?auth=unavailable")
+    flow = read_cookie(request, FLOW_COOKIE)
+    account_path = "/signup" if flow.get("account_path") == "/signup" else "/signin"
+    response = redirect(f"{account_path}?auth=failed")
+    response.delete_cookie(FLOW_COOKIE, **cookie_options(request))
+    expected_state = flow.get("sub")
+    if not code or not expected_state or not secrets.compare_digest(state.encode(), expected_state.encode()):
+        return response
+
+    try:
+        async with httpx.AsyncClient(timeout=10) as client:
+            token_response = await client.post("https://oauth2.googleapis.com/token", data={
+                "client_id": settings.GOOGLE_CLIENT_ID,
+                "client_secret": settings.GOOGLE_CLIENT_SECRET.get_secret_value(),
+                "redirect_uri": settings.GOOGLE_REDIRECT_URI,
+                "grant_type": "authorization_code", "code": code,
+                "code_verifier": flow["verifier"],
+            })
+            token_response.raise_for_status()
+            access_token = token_response.json()["access_token"]
+            profile = await client.get("https://openidconnect.googleapis.com/v1/userinfo",
+                                       headers={"Authorization": f"Bearer {access_token}"})
+            profile.raise_for_status()
+            subject = profile.json()["sub"]
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        return response
+
+    if not isinstance(subject, str) or not subject or len(subject) > 255:
+        return response
+    response.headers["location"] = "/workspace"
+    set_session(request, response, subject)
+    return response
+
+
+@router.get("/supabase/callback")
+async def supabase_callback(request: Request, code: str = ""):
+    config = supabase_auth.config()
+    if not config:
+        return redirect("/signin?auth=unavailable")
+    flow = read_cookie(request, FLOW_COOKIE)
+    if code and flow.get("sub") != "supabase":
+        return redirect("/signin?auth=confirmation-signin")
+    page = "/signup" if flow.get("account_path") == "/signup" else "/signin"
+    response = redirect(f"{page}?auth=failed")
+    response.delete_cookie(FLOW_COOKIE, **cookie_options(request))
+    verifier = flow.get("verifier")
+    if code and len(code) <= 2048 and verifier and flow.get("sub") == "supabase":
+        try:
+            data = await supabase_auth.post(config, "token", {"auth_code": code, "code_verifier": verifier},
+                                            grant_type="pkce")
+        except supabase_auth.SupabaseAuthError:
+            return response
+        supabase_session(request, response, config, data)
+    return response
+
+
+@router.post("/logout")
+def logout(request: Request, _: str = Depends(require_session)):
+    response = redirect("/")
+    response.delete_cookie(SESSION_COOKIE, **cookie_options(request))
+    return response

@@ -11,6 +11,14 @@ class Settings(BaseSettings):
 
     GITHUB_TOKEN: SecretStr | None = None
     GITHUB_MCP_URL: SecretStr | None = None
+    GOOGLE_CLIENT_ID: str | None = None
+    GOOGLE_CLIENT_SECRET: SecretStr | None = None
+    GOOGLE_REDIRECT_URI: str | None = None
+    SESSION_SECRET: SecretStr | None = None
+    ACCOUNT_DATABASE_URL: SecretStr | None = None
+    SUPABASE_URL: str | None = None
+    SUPABASE_PUBLISHABLE_KEY: SecretStr | None = None
+    APP_BASE_URL: str | None = None
     APP_NAME: str = "IssuePilot AI"
     APP_ENV: str = "production"
     REQUEST_TIMEOUT: float = Field(default=20.0, gt=0, le=120)

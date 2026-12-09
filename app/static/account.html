@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8fc">
+  <title>__TITLE__ · IssuePilot AI</title>
+  <link rel="stylesheet" href="/assets/theme.css">
+  <style>
+    * { box-sizing: border-box; }
+    body { min-height: 100vh; margin: 0; padding: 20px; display: grid; grid-template-rows: auto 1fr; }
+    header { width: min(100%, 1140px); margin-inline: auto; }
+    a { color: var(--blue-text); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    a:focus-visible { outline: 3px solid var(--blue-text); outline-offset: 4px; }
+    .home-link { display: inline-flex; align-items: center; min-height: 44px; font-weight: 650; }
+    main { display: grid; place-items: center; padding-block: 20px 64px; }
+    .account-card { width: min(100%, 430px); padding: clamp(24px, 6vw, 42px); border: 1px solid #fff; border-radius: var(--panel-radius); background: var(--surface); box-shadow: var(--shadow); text-align: center; }
+    .brand-mark { display: grid; place-items: center; width: 56px; height: 56px; margin: 0 auto 20px; border-radius: 18px; background: var(--brand-gradient); color: #fff; font-size: 29px; box-shadow: var(--brand-shadow); }
+    h1 { margin: 0 0 9px; color: var(--heading-color); font-size: var(--heading-size); letter-spacing: var(--heading-tracking); line-height: 1.12; }
+    .intro { margin: 0 0 22px; color: var(--muted); line-height: 1.5; }
+    .google-button { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; padding: 10px 12px; border: 1px solid var(--action-border); border-radius: 12px; background: var(--action-surface); color: var(--action-ink); font-weight: 650; }
+    .google-button:hover { background: var(--action-surface-hover); text-decoration: none; }
+    .google-mark { width: 18px; height: 18px; flex: none; }
+    .credential-form { display: grid; gap: 12px; margin-top: 16px; text-align: left; }
+    .credential-form fieldset { display: grid; gap: 12px; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+    .credential-form fieldset[hidden] { display: none; }
+    .field { display: grid; gap: 5px; font-size: .88rem; font-weight: 650; }
+    .field input { width: 100%; min-height: 44px; padding: 9px 11px; border: 1px solid var(--action-border); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-weight: 400; }
+    .field input:focus-visible, .submit:focus-visible { outline: 2px solid var(--blue-text); outline-offset: 2px; }
+    .field small { color: var(--muted); font-size: .78rem; font-weight: 400; }
+    .submit { min-height: 44px; border: 0; border-radius: 12px; background: var(--blue-text); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+    .submit:hover { background: #1d3d88; }
+    .divider { display: flex; align-items: center; gap: 10px; margin: 15px 0; color: var(--muted); font-size: .8rem; }
+    .divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+    .switch, .account-status { margin: 16px 0 0; font-size: .88rem; line-height: 1.5; }
+    .switch { color: var(--muted); }
+    .switch a { font-weight: 700; }
+    .account-status { color: #8b3c2c; }
+    .account-status:empty { display: none; }
+  </style>
+</head>
+<body>
+  <header><a class="home-link" href="/"><span aria-hidden="true">←&nbsp;</span> Back to IssuePilot AI</a></header>
+  <main>
+    <section class="account-card" aria-labelledby="account-title">
+      <span class="brand-mark" aria-hidden="true">✦</span>
+      <h1 id="account-title">__TITLE__</h1>
+      <p class="intro">__DESCRIPTION__</p>
+      <p class="account-status" role="status">__MESSAGE__</p>
+      <form class="credential-form" action="/auth/__MODE__" method="post">
+        <input type="hidden" name="csrf_token" value="__CSRF_TOKEN__">
+        <fieldset __SIGNUP_ONLY__>
+          <label class="field">Name<input name="name" autocomplete="name" maxlength="120" required></label>
+        </fieldset>
+        <label class="field">Email<input type="email" name="email" autocomplete="username" maxlength="254" required></label>
+        <fieldset __SIGNUP_ONLY__>
+          <label class="field">Education<input name="education" maxlength="120" placeholder="For example, B.Tech Computer Science" required></label>
+        </fieldset>
+        <label class="field">Password<input type="password" name="password" autocomplete="__PASSWORD_AUTOCOMPLETE__" __PASSWORD_RULE__ maxlength="128" required></label>
+        <fieldset __SIGNUP_ONLY__>
+          <label class="field">Confirm password<input type="password" name="confirm_password" autocomplete="new-password" minlength="15" maxlength="128" required><small>Use at least 15 characters for your password.</small></label>
+        </fieldset>
+        <button class="submit" type="submit">__FORM_LABEL__</button>
+      </form>
+      <div class="divider">or</div>
+      <a class="google-button" href="/auth/google?mode=__MODE__"><svg class="google-mark" aria-hidden="true" viewBox="0 0 48 48"><path fill="#4285f4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.8 6.1-15z"/><path fill="#34a853" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.6-5.1c-1.8 1.2-4.2 1.9-6.9 1.9-5.3 0-9.8-3.6-11.4-8.4H5.8v5.3A20.4 20.4 0 0 0 24 44z"/><path fill="#fbbc05" d="M12.6 27.5a12 12 0 0 1 0-7.7v-5.3H5.8a20.3 20.3 0 0 0 0 18.3z"/><path fill="#ea4335" d="M24 11.4c3 0 5.6 1 7.7 3l5.8-5.8A19.4 19.4 0 0 0 24 3.3 20.4 20.4 0 0 0 5.8 14.5l6.8 5.3c1.6-4.8 6.1-8.4 11.4-8.4z"/></svg> Continue with Google</a>
+      <p class="switch">__SWITCH_PROMPT__ <a href="__SWITCH_URL__">__SWITCH_LABEL__</a></p>
+    </section>
+  </main>
+</body>
+</html>

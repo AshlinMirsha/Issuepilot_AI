@@ -19,12 +19,13 @@ def validate_repository(owner: str, repo: str) -> None:
 
 
 class GitHubService:
-    def __init__(self) -> None:
+    def __init__(self, *, use_service_token: bool = False) -> None:
         self.timeout = httpx.Timeout(settings.REQUEST_TIMEOUT)
+        self.use_service_token = use_service_token
 
     def _headers(self) -> dict[str, str]:
         headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
-        if settings.GITHUB_TOKEN:
+        if self.use_service_token and settings.GITHUB_TOKEN:
             headers["Authorization"] = f"Bearer {settings.GITHUB_TOKEN.get_secret_value()}"
         return headers
 

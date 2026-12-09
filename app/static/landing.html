@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f8fc">
+  <meta name="description" content="Summarize GitHub issues, spot likely duplicates, and draft a maintainer reply with IssuePilot AI.">
+  <title>IssuePilot AI — GitHub issue triage</title>
+  <link rel="stylesheet" href="/assets/theme.css">
+  <style>
+    :root { line-height: 1.55; background: var(--paper); }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; }
+    a { color: inherit; text-decoration: none; }
+    a:focus-visible { outline: 3px solid var(--blue-text); outline-offset: 4px; }
+    .shell { width: min(1140px, calc(100% - 48px)); margin-inline: auto; }
+    .site-header, .site-footer { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding-block: 18px; }
+    .site-header { position: relative; top: 14px; margin-bottom: 14px; padding: 12px 16px; border: 1px solid #fff; border-radius: 20px; background: var(--surface); box-shadow: var(--shadow); }
+    .section-nav { display: flex; align-items: center; gap: clamp(8px, 2vw, 24px); }
+    .section-nav a { padding: 8px 3px; color: var(--muted); font-size: .86rem; font-weight: 650; }
+    .section-nav a:hover { color: var(--blue-text); text-decoration: underline; }
+    .account-links { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+    .account-links .sign-in { padding: 8px; font-size: .88rem; font-weight: 700; }
+    .account-links .sign-in:hover { text-decoration: underline; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 750; }
+    .brand-mark { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 12px; background: var(--brand-gradient); color: #fff; font-size: 18px; box-shadow: var(--brand-shadow); }
+    .button { display: inline-flex; justify-content: center; align-items: center; gap: 10px; min-height: 44px; padding: 8px 16px; border: 1px solid var(--action-border); border-radius: 12px; background: var(--action-surface); color: var(--action-ink); font-size: .88rem; font-weight: 700; }
+    .button:hover { background: var(--action-surface-hover); }
+    .button.primary { background: var(--action-gradient); color: #fff; font-size: 1.1875rem; border-color: transparent; padding-inline: 20px; box-shadow: 0 7px 18px #5475e326; }
+    .button.primary:hover { background: var(--action-hover); }
+    .hero { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: clamp(30px, 7vw, 92px); padding-block: clamp(50px, 9vw, 110px); }
+    .eyebrow, .sample-label { font-size: .72rem; font-weight: 700; letter-spacing: .075em; text-transform: uppercase; }
+    .eyebrow { color: var(--blue-text); margin: 0; }
+    h1 { margin: 12px 0 20px; max-width: 19ch; color: var(--heading-color); font-size: var(--heading-size); line-height: 1.12; letter-spacing: var(--heading-tracking); text-wrap: balance; }
+    h1 span { color: var(--blue); }
+    .intro { color: var(--muted); max-width: 43ch; margin: 0 0 26px; font-size: 1.08rem; }
+    figure { min-width: 0; margin: 0; }
+    .sample { background: var(--surface); border: 1px solid #fff; border-radius: var(--panel-radius); padding: clamp(14px, 3vw, 25px); box-shadow: var(--shadow); }
+    .sample-meta { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 15px; color: var(--muted); font-size: .8rem; font-weight: 650; }
+    .sample-meta span:first-child { padding: 5px 10px; border-radius: 12px; background: #eef2fa; color: var(--ink); }
+    .sample-meta span:last-child { padding: 5px 10px; border-radius: 12px; background: #eaf8f0; color: #21663f; }
+    .sample-body { background: var(--result-surface); border: 1px solid var(--result-border); border-radius: var(--card-radius); padding: clamp(14px, 3vw, 21px); }
+    .sample-body h2 { font-size: 1.2rem; line-height: 1.3; margin: 5px 0 12px; }
+    .sample-label { display: block; color: var(--muted); }
+    .tags { display: flex; gap: 7px; flex-wrap: wrap; }
+    .tag { border-radius: 12px; padding: 3px 8px; background: var(--label-surface); color: var(--label-ink); font-size: .77rem; font-weight: 650; }
+    .tag.priority { background: var(--priority-surface); color: var(--priority-ink); }
+    .sample-row { margin-top: 15px; padding-top: 12px; border-top: 1px solid var(--line); }
+    .sample-row p { font-size: .88rem; margin: 4px 0 0; }
+    figcaption { font-size: .8rem; margin-top: 9px; color: var(--muted); }
+    .page-section { margin-block: clamp(64px, 11vw, 126px); scroll-margin-top: 24px; }
+    .section-heading { margin: 0 0 24px; }
+    .section-heading h2, .closing h2 { margin: 0 0 8px; font-size: clamp(1.85rem, 4vw, 3rem); line-height: 1.12; letter-spacing: -.045em; text-wrap: balance; }
+    .section-heading p, .closing p { max-width: 54ch; margin: 0; color: var(--muted); }
+    .features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .features article { padding: 18px; border: 1px solid #fff; border-radius: var(--card-radius); background: var(--surface); box-shadow: var(--card-shadow); }
+    .features h3 { font-size: 1.03rem; line-height: 1.3; margin: 0 0 5px; }
+    .features p { color: var(--muted); margin: 0; font-size: .91rem; max-width: 34ch; }
+    .walkthrough { display: grid; grid-template-columns: .9fr 1.1fr; gap: clamp(20px, 6vw, 68px); align-items: center; padding: clamp(22px, 5vw, 54px); border: 1px solid #fff; border-radius: var(--panel-radius); background: var(--surface); box-shadow: var(--shadow); }
+    .walkthrough .section-heading { margin: 0; }
+    .steps { display: grid; gap: 10px; list-style: none; counter-reset: step; margin: 0; padding: 0; }
+    .steps li { counter-increment: step; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 12px; align-items: center; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+    .steps li::before { content: counter(step); grid-row: 1 / 3; align-self: start; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; color: var(--blue-text); background: #e6edff; font-weight: 750; }
+    .steps h3 { font-size: .98rem; margin: 0; }
+    .steps p { color: var(--muted); font-size: .88rem; margin: 3px 0 0; }
+    .faq { display: grid; grid-template-columns: .7fr 1.3fr; gap: clamp(18px, 5vw, 66px); align-items: start; }
+    .questions { display: grid; gap: 9px; }
+    details { border: 1px solid #fff; border-radius: 15px; background: var(--surface); box-shadow: var(--card-shadow); }
+    summary { padding: 14px 17px; cursor: pointer; font-weight: 700; }
+    summary::marker { color: var(--blue-text); }
+    summary:focus-visible { outline: 3px solid var(--blue-text); outline-offset: 2px; border-radius: 15px; }
+    details p { margin: 0; padding: 0 17px 15px; color: var(--muted); font-size: .93rem; }
+    .closing { text-align: center; padding: clamp(28px, 7vw, 72px) 18px; border: 1px solid #fff; border-radius: var(--panel-radius); background: var(--surface); box-shadow: var(--shadow); }
+    .closing p { margin: 0 auto 19px; }
+    .site-footer { color: var(--muted); font-size: .82rem; border-top: 1px solid var(--line); flex-wrap: wrap; }
+    .site-footer a:hover { text-decoration: underline; }
+    @media (max-width: 730px) {
+      .shell { width: calc(100% - 32px); }
+      .site-header { flex-wrap: wrap; }
+      .section-nav { order: 1; flex: 0 0 100%; justify-content: space-between; gap: 5px; }
+      .hero { grid-template-columns: 1fr; padding-block: 44px 32px; }
+      .features { grid-template-columns: 1fr; gap: 16px; }
+      .walkthrough, .faq { grid-template-columns: 1fr; }
+      .faq .section-heading { margin-bottom: 0; }
+    }
+  </style>
+</head>
+<body>
+  <header class="shell site-header">
+    <a class="brand" href="/">
+      <span class="brand-mark" aria-hidden="true">✦</span>
+      IssuePilot AI
+    </a>
+    <nav class="section-nav" aria-label="On this page">
+      <a href="#features">Features</a>
+      <a href="#workflow">How it works</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <div class="account-links">
+      <a class="sign-in" href="/signin">Sign in</a>
+      <a class="button" href="/signup">Sign up</a>
+    </div>
+  </header>
+  <main class="shell">
+    <section class="hero">
+      <div>
+        <p class="eyebrow">GitHub issue triage</p>
+        <h1>Every issue needs <span>a next step.</span></h1>
+        <p class="intro">Paste a public GitHub issue link to get a clear summary, suggested labels, likely duplicates, and a maintainer reply you can review.</p>
+        <a class="button primary" href="/workspace">Open workspace <span aria-hidden="true">→</span></a>
+      </div>
+      <figure>
+        <div class="sample">
+          <div class="sample-meta"><span>web-app / issue #218</span><span>Triage complete</span></div>
+          <div class="sample-body">
+            <span class="sample-label">Issue summary</span>
+            <h2>Settings page crashes after saving</h2>
+            <div class="tags"><span class="tag">bug</span><span class="tag priority">Medium priority</span></div>
+            <div class="sample-row"><span class="sample-label">Possible duplicate</span><p>#191 · Error opening settings on mobile</p></div>
+            <div class="sample-row"><span class="sample-label">Draft reply</span><p>Thanks for reporting this. Can you share your browser version and the steps you took before saving?</p></div>
+          </div>
+        </div>
+        <figcaption>Example output from IssuePilot</figcaption>
+      </figure>
+    </section>
+    <section class="page-section" id="features" aria-labelledby="features-title">
+      <div class="section-heading">
+        <h2 id="features-title">What you get from each review</h2>
+        <p>Use the triage result to decide what needs attention, what might already be tracked, and what to ask the reporter.</p>
+      </div>
+      <div class="features">
+        <article><h3>Classify the report</h3><p>See the issue type, suggested priority, and labels alongside a short summary.</p></article>
+        <article><h3>Find related issues</h3><p>Compare likely duplicates and follow the links back to GitHub before marking anything as a duplicate.</p></article>
+        <article><h3>Draft a reply</h3><p>Start with a suggested maintainer response and edit it before posting.</p></article>
+      </div>
+    </section>
+    <section class="page-section walkthrough" id="workflow" aria-labelledby="workflow-title">
+      <div class="section-heading">
+        <h2 id="workflow-title">From GitHub link to first review</h2>
+        <p>Start with a specific issue or let IssuePilot find the most recently updated open issue in a repository.</p>
+      </div>
+      <ol class="steps">
+        <li><h3>Paste a public link</h3><p>Use a GitHub issue or repository URL in the workspace composer.</p></li>
+        <li><h3>Read the analysis</h3><p>Check the summary, priority, and linked duplicate candidates against the original report.</p></li>
+        <li><h3>Decide what to do in GitHub</h3><p>Open the issue to apply labels, post a reply, or follow up with the reporter.</p></li>
+      </ol>
+    </section>
+    <section class="page-section faq" id="faq" aria-labelledby="faq-title">
+      <div class="section-heading"><h2 id="faq-title">Frequently asked questions</h2></div>
+      <div class="questions">
+        <details><summary>Which GitHub links can I use?</summary><p>Paste a public repository URL or an issue URL. If you paste a repository URL, IssuePilot looks for its most recently updated open issue.</p></details>
+        <details><summary>Does IssuePilot change anything on GitHub?</summary><p>Triage is read-only. IssuePilot suggests labels and drafts replies for you to review and apply on GitHub.</p></details>
+        <details><summary>How should I read a duplicate score?</summary><p>It measures how similar the issue text is. Open and compare the linked reports before deciding whether they describe the same problem.</p></details>
+        <details><summary>Where are conversations saved?</summary><p>Recent conversations are stored in the browser you use to open IssuePilot.</p></details>
+      </div>
+    </section>
+    <section class="page-section closing" aria-labelledby="closing-title">
+      <h2 id="closing-title">Have an issue to triage?</h2>
+      <p>Open the workspace and paste a GitHub link to get started.</p>
+      <a class="button primary" href="/workspace">Open workspace <span aria-hidden="true">→</span></a>
+    </section>
+  </main>
+  <footer class="shell site-footer"><span>IssuePilot AI · Read-only GitHub triage</span><a href="https://github.com/AshlinMirsha/Issuepilot_AI">Project on GitHub ↗</a></footer>
+</body>
+</html>

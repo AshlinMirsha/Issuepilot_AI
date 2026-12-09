@@ -1,77 +1,263 @@
 # IssuePilot AI
 
-FastAPI service for GitHub issue triage using NVIDIA AI with optional Groq fallback, with explicit fix requests delegated to GitHub Copilot coding agent through GitHub MCP.
+IssuePilot AI is an AI-powered GitHub issue management tool that helps developers understand, analyze, and manage repository issues more efficiently.
 
-## Run locally
+The idea behind this project is to reduce the time developers spend manually reviewing GitHub issues. It uses large language models to analyze issue descriptions, identify problems, suggest possible solutions, and assist developers with issue resolution.
 
-Use Python 3.11 or newer, then install `requirements.txt`. Copy `.env.example` to `.env` and set provider credentials, `GITHUB_TOKEN`, and `GITHUB_MCP_URL`. The GitHub MCP token must be allowed to use Copilot coding agent and create pull requests. `.env` is ignored by Git.
+## Features
 
-```sh
+- Sign in with Google using Supabase Authentication.
+- Fetch and analyze GitHub repository issues.
+- AI-powered issue classification and analysis.
+- Generate possible solutions for reported issues.
+- NVIDIA AI and Groq integration for AI-generated responses.
+- Fallback mechanism when the primary AI provider fails.
+- GitHub MCP integration.
+- Support for delegating explicit fix requests to GitHub Copilot.
+- Responsive user interface.
+
+## Tech Stack
+
+### Frontend
+
+- React.js
+- Vite
+- JavaScript
+- CSS
+- Axios
+
+### Backend
+
+- Python
+- FastAPI
+- Uvicorn
+- Pydantic
+- HTTPX
+
+### AI and Integrations
+
+- NVIDIA AI API
+- Groq API
+- GitHub REST API
+- GitHub MCP Server
+- GitHub Copilot
+
+### Authentication
+
+- Supabase Authentication
+- Google OAuth 2.0
+
+### Deployment
+
+- Vercel
+
+## How It Works
+
+1. The user signs in using their Google account.
+2. The user provides GitHub repository or issue details.
+3. The backend retrieves the relevant issue information.
+4. The AI model analyzes the issue and generates suggestions.
+5. If the primary AI provider fails, the backend attempts to use the configured fallback provider.
+6. The generated response is displayed on the frontend.
+7. Explicit fix requests can be delegated to GitHub Copilot through GitHub MCP, subject to the required permissions.
+
+## Getting Started
+
+### Prerequisites
+
+Before running the project, make sure the following are installed:
+
+- Python 3.11 or above
+- Node.js
+- npm
+- Git
+
+You will also need:
+
+- GitHub Personal Access Token
+- NVIDIA API Key
+- Groq API Key (if using the fallback provider)
+- Supabase project
+- Google OAuth credentials
+
+## Installation
+
+### 1. Clone the Repository
+
+```bash
+git clone <repository-url>
+cd IssuePilot_AI
+```
+
+### 2. Backend Setup
+
+Navigate to the backend directory.
+
+```bash
+cd backend
+```
+
+Create a virtual environment.
+
+```bash
 python3 -m venv .venv
+```
+
+Activate the virtual environment.
+
+Linux / macOS:
+
+```bash
 source .venv/bin/activate
-python -m pip install -r requirements.txt
-uvicorn app.main:app --reload --reload-include .env
 ```
 
-The app reads `.env` when the server process starts. In development, the command above watches `.env` and restarts the server when it changes; in other run modes, restart the server after editing credentials. Shell environment variables take precedence over values in `.env`.
+Windows:
 
-The API docs are available at `/docs` when `APP_ENV=development`.
-
-## Triage request
-
-```sh
-curl -X POST http://localhost:8000/issues/OWNER/REPO/123/triage
+```bash
+.venv\Scripts\activate
 ```
 
-You can also triage the most recently updated open issue in a repository without specifying its number:
+Install the required Python packages.
 
-```sh
-curl -X POST http://localhost:8000/issues/OWNER/REPO/triage-latest
+```bash
+pip install -r requirements.txt
 ```
 
-This returns `No open issues found in this repository` when the repository has no open issues.
+### 3. Backend Environment Variables
 
-In the chat UI, after reviewing an issue, explicitly ask IssuePilot to fix it or use **Ask Copilot to fix this**. IssuePilot delegates the task to GitHub Copilot coding agent, which creates a branch and pull request for review. IssuePilot does not merge pull requests or write to the default branch.
+Create a `.env` file inside the backend directory.
 
-If GitHub MCP rejects a fix request, check that Copilot coding agent is enabled for the repository and that the configured GitHub token has permission to start coding-agent tasks and create pull requests. MCP errors are shown in the chat when the server provides a safe explanation.
+```env
+APP_NAME=IssuePilot AI
+APP_ENV=development
 
-The equivalent API request is:
+NVIDIA_API_KEY=your_nvidia_api_key
+NVIDIA_MODEL=your_nvidia_model
 
-```sh
-curl -X POST http://localhost:8000/issues/OWNER/REPO/123/fix \
-  -H 'Content-Type: application/json' \
-  -d '{"prompt":"Fix the crash described in this issue and add a regression test."}'
+GROQ_API_KEY=your_groq_api_key
+GROQ_MODEL=your_groq_model
+
+GITHUB_TOKEN=your_github_token
+GITHUB_MCP_URL=your_github_mcp_url
 ```
 
-The response contains classification, priority, summary, suggested labels, a draft maintainer response, potential duplicates, duplicate detection status, workflow status, a prompt injection warning, and whether manual review is required. Existing clients that consumed the previous bare `TriageResult` should read these fields from the expanded response object.
+Refer to `.env.example` for the complete configuration.
 
-```json
-{
-  "classification": "bug",
-  "priority": "medium",
-  "summary": "The app crashes during startup.",
-  "suggested_labels": ["bug"],
-  "maintainer_response": "Thanks for reporting this. Could you share the startup logs?",
-  "potential_duplicates": [
-    {"number": 101, "title": "Crash on startup", "url": "https://github.com/OWNER/REPO/issues/101", "state": "open", "similarity": 0.72}
-  ],
-  "duplicate_detection_status": "available",
-  "workflow_status": "needs_review",
-  "prompt_injection_warning": false,
-  "manual_review_required": true
-}
+### 4. Run the Backend
+
+```bash
+uvicorn app.main:app --reload
 ```
 
-Similarity is calculated with TF-IDF and cosine similarity. TF-IDF gives more weight to terms that are distinctive in a set of issue texts; cosine similarity compares the direction of the resulting text vectors, from 0 (little overlap) to 1 (very similar). It is a lexical similarity score, not a probability that two issues are duplicates.
+The backend will run at:
 
-Duplicate detection reads at most three pages of 100 issues and returns at most five ranked candidates. Detection failures are represented as `unavailable` so clients do not confuse an outage with an empty result. Triage and issue lookup are read-only; explicit fix requests delegate a branch and pull request to GitHub Copilot coding agent.
+```text
+http://localhost:8000
+```
 
-👩‍💻 Author
+FastAPI Swagger documentation is available at:
 
-Ashlin Mirsha R K
+```text
+http://localhost:8000/docs
+```
 
-B.Tech Computer Science and Engineering
+### 5. Frontend Setup
 
-Karunya Institute of Technology and Sciences
+Open a new terminal and navigate to the frontend directory.
 
-⭐ If you find this project interesting, consider giving it a star!
+```bash
+cd frontend
+```
+
+Install the required dependencies.
+
+```bash
+npm install
+```
+
+### 6. Frontend Environment Variables
+
+Create a `.env` file inside the frontend directory.
+
+```env
+VITE_SUPABASE_URL=your_supabase_url
+VITE_SUPABASE_PUBLISHABLE_KEY=your_supabase_publishable_key
+VITE_API_URL=http://localhost:8000
+```
+
+The Supabase URL and publishable key can be obtained from
+the Supabase dashboard.
+
+### 7. Configure Google Authentication
+
+1. Create a project in Google Cloud Console.
+2. Create OAuth 2.0 credentials for a web application.
+3. Copy the Supabase callback URL into the authorized redirect URIs.
+4. Open the Supabase Authentication settings.
+5. Enable Google as an authentication provider.
+6. Enter the Google Client ID and Client Secret.
+7. Configure the frontend URL and callback path under the
+   allowed redirect URLs.
+
+### 8. Run the Frontend
+
+```bash
+npm run dev
+```
+
+Open the application in your browser.
+
+```text
+http://localhost:5173
+```
+
+Make sure both the frontend and backend servers are running
+before using the application.
+
+## API Documentation
+
+The backend provides interactive API documentation through
+FastAPI Swagger UI.
+
+```text
+http://localhost:8000/docs
+```
+
+This can be used to test API endpoints and inspect request
+and response formats.
+
+## Security
+
+- API keys are managed through environment variables.
+- Google OAuth credentials are configured through Supabase.
+- Sensitive credentials should not be committed to GitHub.
+- GitHub tokens should only have the permissions required
+  by the application.
+- The Supabase service-role key must never be exposed
+  in the frontend.
+
+## Future Improvements
+
+- Automatic issue prioritization.
+- Duplicate issue detection.
+- Support for multiple repositories.
+- Repository analytics dashboard.
+- Improved AI response evaluation.
+- Automated issue labeling.
+- Support for additional AI providers.
+
+## What I Learned
+
+While developing this project, I gained practical experience
+in building full-stack applications, developing REST APIs,
+integrating large language models, handling API failures,
+managing authentication, and working with GitHub APIs.
+
+This project also helped me understand how AI can be
+integrated into real-world software development workflows.
+
+## Contributing
+
+Suggestions, bug reports, and contributions are welcome.
+
+Feel free to open an issue or submit a pull request.

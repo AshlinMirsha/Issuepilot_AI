@@ -4,10 +4,12 @@ python-dotenv
 httpx
 pydantic
 pydantic-settings
+PyJWT>=2.10,<3
 openai
 langgraph
-mcp
+mcp>=1.30,<2
 sqlalchemy
+psycopg[binary]>=3.2,<4
 aiosqlite
 scikit-learn
 pytest

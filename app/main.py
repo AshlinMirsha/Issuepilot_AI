@@ -1,8 +1,14 @@
-from fastapi import FastAPI
-from fastapi.responses import FileResponse
+from hashlib import sha256
 from pathlib import Path
 
+from fastapi import Depends, FastAPI, Request
+from fastapi.responses import FileResponse, HTMLResponse
+
 from app.config import settings
+from app.routes.auth import (
+    FLOW_SECONDS, FORM_COOKIE, cookie_options, current_subject, encode_cookie,
+    form_token, redirect, require_session, router as auth_router, signing_key,
+)
 from app.routes.chat import router as chat_router
 from app.routes.issues import router as issues_router
 
@@ -16,16 +22,80 @@ app = FastAPI(
     if settings.APP_ENV == "development"
     else None
 )
-app.include_router(issues_router)
-app.include_router(chat_router)
+app.include_router(auth_router)
+app.include_router(issues_router, dependencies=[Depends(require_session)])
+app.include_router(chat_router, dependencies=[Depends(require_session)])
+
+STATIC_DIR = Path(__file__).parent / "static"
+
+
+@app.get("/assets/theme.css", include_in_schema=False)
+def theme_stylesheet():
+    return FileResponse(STATIC_DIR / "theme.css", media_type="text/css")
 
 
 @app.get("/")
 def home():
     return FileResponse(
-        Path(__file__).parent / "static" / "index.html",
+        STATIC_DIR / "landing.html",
         headers={"Cache-Control": "no-store"},
     )
+
+
+@app.get("/workspace", include_in_schema=False)
+def workspace(request: Request):
+    subject = current_subject(request)
+    if not subject:
+        return redirect("/signin")
+    namespace = sha256(subject.encode()).hexdigest()
+    html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+    return HTMLResponse(
+        html.replace("__ISSUEPILOT_HISTORY_NAMESPACE__", namespace),
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+@app.get("/signin", include_in_schema=False)
+@app.get("/signup", include_in_schema=False)
+def account_page(request: Request):
+    if current_subject(request):
+        return redirect("/workspace")
+
+    signup = request.url.path == "/signup"
+    message = {
+        "failed": "Google sign-in was not completed. Please try again.",
+        "unavailable": "Google sign-in is not configured for this deployment.",
+        "password-unavailable": "Email and password access is not available right now.",
+        "invalid-form": "Check the form and try again. New passwords need at least 15 characters.",
+        "password-mismatch": "Your passwords do not match.",
+        "invalid-credentials": "The email or password is incorrect.",
+        "signup-failed": "This account could not be created. If you already have an account, sign in.",
+        "rate-limited": "Too many attempts. Wait a minute and try again.",
+        "check-email": "Check your email for a confirmation link. Then sign in to open your workspace.",
+        "email-not-confirmed": "Confirm your email before signing in.",
+        "confirmation-signin": "If you confirmed your email, sign in to open your workspace.",
+    }.get(request.query_params.get("auth"), "")
+    token = form_token(request)
+    html = (STATIC_DIR / "account.html").read_text(encoding="utf-8")
+    html = (
+        html.replace("__TITLE__", "Create your account" if signup else "Sign in to IssuePilot AI")
+        .replace("__DESCRIPTION__", "Create an account to open your workspace." if signup else "Use your email or Google account to open your workspace.")
+        .replace("__MODE__", "signup" if signup else "signin")
+        .replace("__FORM_LABEL__", "Create account" if signup else "Sign in")
+        .replace("__SIGNUP_ONLY__", "" if signup else "hidden disabled")
+        .replace("__PASSWORD_RULE__", 'minlength="15"' if signup else "")
+        .replace("__PASSWORD_AUTOCOMPLETE__", "new-password" if signup else "current-password")
+        .replace("__CSRF_TOKEN__", token)
+        .replace("__SWITCH_PROMPT__", "Already have an account?" if signup else "New to IssuePilot?")
+        .replace("__SWITCH_URL__", "/signin" if signup else "/signup")
+        .replace("__SWITCH_LABEL__", "Sign in" if signup else "Sign up")
+        .replace("__MESSAGE__", message)
+    )
+    response = HTMLResponse(html, headers={"Cache-Control": "no-store"})
+    if len(signing_key()) >= 32:
+        response.set_cookie(FORM_COOKIE, encode_cookie(FORM_COOKIE, token, FLOW_SECONDS),
+                            max_age=FLOW_SECONDS, **cookie_options(request))
+    return response
 
 
 @app.get("/health")
