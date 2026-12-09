@@ -8,6 +8,7 @@
   <style>
     :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#202438;background:#f8f9fc;font-synthesis:none}*{box-sizing:border-box}body{margin:0;min-height:100vh}.app{min-height:100vh;display:grid;grid-template-columns:258px minmax(0,1fr)}.sidebar{background:#111827;color:#e9ebf3;display:flex;flex-direction:column;padding:23px 16px 17px}.brand{display:flex;gap:11px;align-items:center;padding:2px 8px 28px;font-size:16px;font-weight:750;letter-spacing:-.3px}.brand-mark{height:34px;width:34px;display:grid;place-items:center;border-radius:11px;background:linear-gradient(145deg,#8a7dff,#5848d7);box-shadow:0 5px 18px #6254e544;color:white;font-size:18px}.new-chat{height:40px;border:1px solid #363c50;border-radius:9px;background:#202638;color:#f5f5fb;text-align:left;padding:0 12px;font:inherit;font-size:12px;font-weight:650;cursor:pointer}.new-chat:hover{background:#282f43}.side-label{margin:24px 10px 10px;color:#80899b;text-transform:uppercase;letter-spacing:1px;font-size:10px;font-weight:750}.recent-list{display:flex;flex-direction:column;gap:4px;overflow:auto;max-height:42vh}.recent-item{width:100%;border:0;border-radius:8px;background:transparent;color:#c9ced9;text-align:left;padding:9px 10px;font:inherit;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}.recent-item:hover{background:#202638}.recent-item.active{background:#292e42;color:#fff}.empty-recents{padding:8px 10px;color:#777f91;font-size:11px}.side-bottom{margin-top:auto;border:1px solid #30374b;background:#1a2030;border-radius:11px;padding:13px;color:#bbc2d0;font-size:11px;line-height:1.5}.online{color:#8ce2b5;display:flex;align-items:center;gap:7px;margin-top:9px}.dot{height:7px;width:7px;background:#55d392;border-radius:50%;box-shadow:0 0 0 3px #55d39222}.main{min-width:0;display:flex;flex-direction:column;height:100vh}.topbar{height:66px;flex:0 0 66px;background:#fff;border-bottom:1px solid #e9ebf2;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(18px,4vw,54px)}.agent-info{display:flex;align-items:center;gap:11px}.agent-avatar{width:35px;height:35px;border-radius:12px;background:#efedff;color:#6659dc;display:grid;place-items:center;font-size:17px}.agent-name{font-size:13px;font-weight:700}.agent-state{font-size:10px;color:#81899a;margin-top:2px;display:flex;align-items:center;gap:5px}.state-dot{height:6px;width:6px;border-radius:50%;background:#44c583}.mode{font-size:11px;color:#747c8d;border:1px solid #e7e9ef;padding:7px 10px;border-radius:20px}.chat-wrap{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:38px 20px 20px;scroll-behavior:smooth}.chat{width:min(770px,100%);margin:auto 0}.welcome{text-align:center;padding:18px 15px 28px}.welcome-icon{width:52px;height:52px;border-radius:17px;background:linear-gradient(145deg,#e9e7ff,#f4f2ff);color:#6557dd;display:grid;place-items:center;margin:0 auto 17px;font-size:24px}.welcome h1{font-size:27px;letter-spacing:-.8px;margin:0 0 9px}.welcome p{font-size:13px;line-height:1.65;color:#7b8292;margin:0 auto;max-width:480px}.welcome .caps{font-size:10px;letter-spacing:1.4px;color:#7569dc;font-weight:750;margin-bottom:9px}.message-list{display:flex;flex-direction:column;gap:22px;padding:0 0 22px}.msg{display:flex;gap:11px;align-items:flex-start;max-width:90%;animation:rise .22s ease-out}.msg.user{align-self:flex-end;flex-direction:row-reverse}.msg-avatar{flex:0 0 30px;height:30px;width:30px;display:grid;place-items:center;border-radius:10px;background:#eceaff;color:#6558dd;font-size:14px}.msg.user .msg-avatar{background:#e8edf7;color:#526078;font-size:10px;font-weight:750}.bubble{padding:12px 15px;border-radius:4px 14px 14px 14px;background:#fff;border:1px solid #e8eaf0;color:#404759;font-size:13px;line-height:1.65;box-shadow:0 4px 14px #1f2d5307;white-space:pre-wrap}.msg.user .bubble{border:0;border-radius:14px 4px 14px 14px;background:#6659e8;color:#fff;box-shadow:0 5px 16px #6659e828}.bubble p{margin:0 0 8px}.bubble p:last-child{margin-bottom:0}.bubble strong{color:#292e40}.msg.user .bubble strong{color:white}.suggestions{display:flex;justify-content:center;flex-wrap:wrap;gap:9px;padding:0 10px 23px}.suggestion{border:1px solid #e1e3ec;border-radius:20px;background:#fff;color:#535b6d;font:inherit;font-size:11px;padding:8px 12px;cursor:pointer}.suggestion:hover{border-color:#9e96f1;color:#5f52d5;background:#faf9ff}.result-card{margin-top:12px;border:1px solid #e8e9f0;border-radius:11px;background:#fff;padding:14px 15px;min-width:min(100%,420px)}.result-top{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:11px}.result-top b{font-size:12px;color:#282e40}.pill{border-radius:20px;background:#eaf8f0;color:#287b4c;padding:5px 8px;font-size:9px;font-weight:750;white-space:nowrap}.pill.review{background:#fff4df;color:#956718}.summary{font-size:12px;line-height:1.65;color:#555d6c}.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.tag{border-radius:20px;background:#f0efff;color:#5d52c9;padding:4px 8px;font-size:10px}.tag.pri{background:#fff0ec;color:#b45441}.detail-label{font-size:9px;color:#8d93a0;letter-spacing:.8px;text-transform:uppercase;font-weight:750;margin:14px 0 6px}.reply{background:#f8f9fc;border:1px solid #edf0f5;border-radius:8px;padding:10px 11px;font-size:11px;line-height:1.6;color:#525a69;white-space:pre-wrap}.dup{font-size:11px;line-height:1.7;padding-left:17px;color:#51596a}.dup a{color:#6257d6;text-decoration:none}.warning{margin-top:10px;padding:9px 10px;border-radius:7px;background:#fff5e7;color:#92631c;font-size:10px}.typing{display:flex;align-items:center;gap:4px;padding:3px 2px}.typing i{height:5px;width:5px;border-radius:50%;background:#9b96d8;animation:bop 1s ease-in-out infinite}.typing i:nth-child(2){animation-delay:.13s}.typing i:nth-child(3){animation-delay:.26s}@keyframes bop{50%{transform:translateY(-4px);opacity:.5}}@keyframes rise{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}.composer-area{width:min(770px,calc(100% - 40px));margin:0 auto;padding:8px 0 16px}.composer{border:1px solid #dfe2eb;border-radius:14px;background:white;box-shadow:0 9px 25px #2633500b;padding:10px 11px 9px 14px;transition:.15s}.composer:focus-within{border-color:#948bed;box-shadow:0 0 0 3px #7166dd14,0 9px 25px #2633500b}.composer textarea{width:100%;resize:none;border:0;outline:0;font:inherit;font-size:13px;color:#303649;min-height:27px;max-height:120px;padding:4px 2px}.composer textarea::placeholder{color:#a1a6b2}.composer-bottom{display:flex;align-items:center;justify-content:space-between}.composer-help{font-size:10px;color:#969cab}.send{height:32px;width:34px;border:0;border-radius:9px;background:#6659e8;color:white;font-size:16px;cursor:pointer;display:grid;place-items:center}.send:disabled{opacity:.5;cursor:wait}.disclaimer{text-align:center;font-size:9px;color:#9da2ad;margin-top:9px}.mobile-new{display:none}@media(max-width:720px){.app{grid-template-columns:1fr}.sidebar{display:none}.main{height:100dvh}.topbar{height:59px;flex-basis:59px;padding:0 16px}.mode{font-size:9px}.chat-wrap{padding:25px 14px 12px}.welcome h1{font-size:23px}.welcome{padding:10px 8px 25px}.msg{max-width:96%}.bubble{font-size:12px}.composer-area{width:calc(100% - 24px);padding-bottom:11px}.composer-help{font-size:9px}}
   </style>
+
   <style>
     body{background:#edf3ec;background-image:linear-gradient(118deg,#dfefea 0%,#f7f0df 52%,#edf0df 100%)}
     .app{background:transparent;grid-template-columns:244px minmax(0,1fr)}
@@ -38,24 +39,70 @@
     .fix-status{margin-top:10px}.status-button{background:#f4f6f2}
     @media(max-width:520px){.result-actions{align-items:flex-start;flex-direction:column}.fix-button{width:100%}}
   </style>
+  <style>
+    :root{--ink:#18233c;--muted:#707b91;--line:#e2e7f1;--blue:#4477ee;--green:#167044;--paper:#f4f6fc}
+    body{background:radial-gradient(ellipse at 53% 4%,#fff8f4 0,transparent 32%),linear-gradient(132deg,#eef4ff 0%,#f7f3ff 53%,#eef4ff 100%);color:var(--ink)}
+    .app{grid-template-columns:238px minmax(0,1fr);min-height:100dvh;padding:14px;gap:14px}
+    .sidebar{position:sticky;top:14px;height:calc(100dvh - 28px);border:1px solid #fff;border-radius:24px;background:rgba(255,255,255,.62);box-shadow:0 12px 36px #3c4e7810;color:var(--ink);padding:22px 14px 14px;backdrop-filter:blur(18px)}
+    .brand{padding:0 7px 24px;color:#17233b}.brand-mark{border-radius:12px;background:linear-gradient(145deg,#3e70ee,#728ef7);box-shadow:0 7px 18px #4c79e533}
+    .new-chat{border:1px solid #dce4f4;border-radius:12px;background:#f9fbff;color:#1e3155;height:42px}.new-chat:hover{background:#edf3ff}
+    .side-nav{display:grid;gap:4px;margin:18px 0 10px}.nav-item{display:flex;align-items:center;gap:11px;padding:10px 11px;border:0;border-radius:11px;background:transparent;color:#4f5a70;font:inherit;font-size:12px;text-align:left;cursor:pointer}.nav-item:hover{background:#f1f4fb}.nav-item.current{background:#e6edff;color:#1d3d88;font-weight:700}.nav-item:nth-child(7){margin-top:10px;border-top:1px solid #ffffff;padding-top:15px}.nav-icon{width:17px;color:#566681;font-size:15px;text-align:center}.nav-count{margin-left:auto;border-radius:20px;background:#fff;padding:2px 7px;font-size:10px;color:#6b7890}.side-bottom strong{display:block;color:#35445f;font-size:11px}.side-bottom>span{display:block;margin-top:3px;color:#718097;font-size:9px}.top-actions{display:flex;align-items:center;gap:14px;color:#3d4960;font-size:17px}.profile-mark{width:31px;height:31px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#273854,#141e32);color:#fff;font-size:9px;font-weight:700}
+    .side-label{margin:18px 10px 8px;color:#8690a4}.recent-list{max-height:32vh}.recent-item{color:#58647a}.recent-item:hover{background:#f0f4fc}.recent-item.active{background:#e7edfb;color:#263c73}.side-bottom{border:1px solid #e0e6f0;background:rgba(255,255,255,.7);border-radius:15px;color:#66728a}.online{color:#238154}.dot{background:#32ad72;box-shadow:0 0 0 3px #32ad7220}
+    .main{height:calc(100dvh - 28px);min-height:560px;display:flex;flex-direction:column;border:1px solid #fff;border-radius:24px;background:rgba(255,255,255,.32);box-shadow:0 12px 36px #3c4e780d;overflow:hidden}
+    .topbar{display:flex;height:60px;flex:0 0 60px;padding:0 24px;background:rgba(255,255,255,.48);border-bottom:1px solid #ffffffa8;gap:12px}
+    .agent-info{display:none}.repo-pill,.branch-pill,.search-pill{display:flex;align-items:center;gap:9px;padding:8px 12px;border:1px solid #fff;border-radius:24px;background:#ffffff9c;color:#27334b;font-size:11px;box-shadow:0 2px 8px #25385b08}
+    .repo-pill{max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.repo-pill strong{font-weight:650}.repo-pill .repo-symbol{font-size:15px}.branch-pill{margin-left:0;color:#56637a}.search-pill{margin-left:auto;min-width:190px;color:#8a94a8;font:inherit;font-size:11px;outline:0}.search-pill:focus{border-color:#b9c9f4}
+    .workspace{min-height:0;flex:1;display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:16px;padding:18px 18px 20px}
+    .chat-wrap{min-height:0;height:100%;padding:12px 18px 10px;overflow:auto;align-items:stretch;border-radius:19px;background:rgba(255,255,255,.23)}
+    .chat{width:min(790px,100%);min-height:100%;margin:auto;justify-content:center}.welcome{padding:16px 12px 20px}.welcome-icon{width:64px;height:64px;margin-bottom:12px}.welcome h1{font-size:clamp(28px,3.2vw,42px);letter-spacing:-1.5px;color:#18213b}.welcome p{max-width:590px;font-size:13px;color:#68748a}.welcome .caps{display:none}
+    .feature-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:min(100%,680px);margin:0 auto 16px}.feature-card{min-height:105px;border:1px solid #fff;border-radius:17px;background:rgba(255,255,255,.62);padding:13px 12px;text-align:left;color:#27334b;box-shadow:0 5px 18px #34466a0b;cursor:pointer;transition:transform .16s,border-color .16s,background .16s}.feature-card:hover{transform:translateY(-2px);background:#fff;border-color:#d9e3ff}.feature-card.active{background:#eaf0ff;border-color:#c8d7ff}.feature-icon{display:block;margin-bottom:8px;color:#386ee5;font-size:20px}.feature-card b{display:block;font-size:13px;margin-bottom:3px}.feature-card span:last-child{font-size:10px;color:#788398;line-height:1.4}
+    .message-list{width:min(700px,100%);padding:10px 0 20px}.msg{max-width:94%}.bubble{box-shadow:0 5px 17px #273a5c08}
+    .msg-avatar{background:#e9edff;color:#4e69bf}.msg.user .msg-avatar{background:#e9edf7;color:#58657d}.msg.user .bubble{background:linear-gradient(140deg,#4c6fe5,#657ff0);border:0;border-radius:14px 4px 14px 14px;color:#fff;box-shadow:0 7px 18px #5475e326}.msg.user .bubble strong{color:#fff}
+    .composer-area{width:min(720px,100%);padding:0 0 9px}.composer{border:1px solid #fff;border-radius:18px;background:rgba(255,255,255,.78);padding:12px 13px 10px;box-shadow:0 8px 24px #263c7110}.composer:focus-within{border-color:#9db6ff;box-shadow:0 0 0 3px #4477ee16,0 8px 24px #263c7110}.composer textarea{background:transparent;min-height:38px;font-size:13px}.send{height:34px;width:38px;border-radius:11px;background:linear-gradient(140deg,#4076ef,#6486f5);font-size:16px}.send:hover{background:#3868dc}.disclaimer{color:#8690a3}
+    .suggestions{order:4}.suggestion{background:#ffffff9c;border-color:#fff;border-radius:12px}
+    .context-rail{min-width:0;display:flex;flex-direction:column;gap:13px;overflow:auto}.rail-card{border:1px solid #fff;border-radius:19px;background:rgba(255,255,255,.58);padding:15px;box-shadow:0 6px 22px #33476a09}.rail-title{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:750;color:#28344c;margin-bottom:12px}.rail-link{margin-left:auto;color:#7e8aa0}.repo-name{padding:9px 10px;border-radius:10px;background:#eef2fa;font-size:11px;font-weight:650;overflow-wrap:anywhere;margin-bottom:10px}.context-row{display:flex;justify-content:space-between;gap:8px;padding:6px 0;color:#69758b;font-size:10px}.context-row strong{color:#33425d;font-weight:650}.agent-ready{display:flex;align-items:center;gap:9px;color:#3d4d64;font-size:11px}.agent-ready .dot{flex:none}.quick-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.quick-action{border:0;border-radius:12px;background:#f2f5fb;color:#475774;padding:9px 4px 8px;cursor:pointer;font:inherit;font-size:9px}.quick-action:hover{background:#e6edff;color:#244caa}.quick-action .qa-icon{display:block;font-size:17px;margin-bottom:5px;color:#426fe0}.task-list{display:grid;gap:8px}.task-row{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:7px;width:100%;border:0;border-radius:10px;background:#f5f7fc;padding:8px;text-align:left;color:#43506a;font:inherit;cursor:pointer}.task-row:hover{background:#eaf0ff}.task-status{font-size:13px;color:#50a978}.task-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px}.task-time{color:#8792a5;font-size:9px}.task-empty{font-size:10px;line-height:1.6;color:#79859a}.usage-row{display:flex;justify-content:space-between;color:#758198;font-size:10px}.usage-bar{height:7px;margin:10px 0 5px;border-radius:9px;background:#e5eaf3;overflow:hidden}.usage-bar i{display:block;width:0;height:100%;background:#5f8af3;border-radius:9px}.rail-hidden{display:none!important}
+    .dashboard-tasks{width:min(720px,100%);margin:3px auto 0}.dashboard-task-heading{display:flex;align-items:center;justify-content:space-between;margin:0 4px 9px;font-size:13px;font-weight:750;color:#202b41}.dashboard-task-heading span{font-size:10px;font-weight:500;color:#77839a}.dashboard-tasks .task-list{display:grid;gap:6px}.dashboard-tasks .task-row{grid-template-columns:23px minmax(0,1fr) auto 42px;border:1px solid #ffffffb8;background:#ffffff75;border-radius:12px;padding:9px 11px}.dashboard-tasks .task-name{font-size:11px;color:#28344b}.dashboard-tasks .task-kind{border-radius:20px;background:#e9eef9;padding:4px 8px;font-size:9px;color:#596882}.dashboard-tasks .task-time{font-size:10px;color:#7b879c;text-align:right}.dashboard-tasks .task-empty{padding:13px;border:1px solid #ffffffb8;border-radius:12px;background:#ffffff75}
+    body.chatting .workspace{grid-template-columns:minmax(0,1fr) 220px}body.chatting .chat{justify-content:flex-start;padding-top:10px}body.chatting .chat-wrap{padding-top:5px}body.chatting .context-rail{opacity:.82}body.chatting .feature-grid,body.chatting .dashboard-tasks{display:none}body.chatting .composer-area{margin-top:auto;position:sticky;bottom:0;background:linear-gradient(0deg,#f4f6fc 72%,#f4f6fc00);padding-top:17px}
+    @media(max-width:1040px){.workspace{grid-template-columns:minmax(0,1fr) 220px;gap:10px;padding:12px}.context-rail{gap:9px}.rail-card{padding:12px}.quick-grid{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:760px){.app{grid-template-columns:1fr;padding:7px;gap:7px}.sidebar{position:relative;top:auto;height:auto;min-height:0;border-radius:17px;padding:9px 10px;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px}.brand{padding:0 3px;font-size:13px}.brand-mark{width:29px;height:29px}.new-chat{height:34px;justify-self:end}.side-nav,.side-label,.side-bottom{display:none}.recent-list{grid-column:1/-1;display:flex;flex-direction:row;max-height:none;overflow:auto}.recent-item{width:auto;max-width:180px;flex:0 0 auto}.main{height:calc(100dvh - 119px);min-height:480px;border-radius:18px}.topbar{height:48px;flex-basis:48px;padding:0 10px}.repo-pill{max-width:65%;font-size:10px}.branch-pill{display:none}.search-pill{min-width:0;margin-left:auto;padding:7px 10px}.workspace,body.chatting .workspace{grid-template-columns:minmax(0,1fr);padding:8px;gap:0}.context-rail{display:none}.chat-wrap{padding:8px 8px 5px}.welcome{padding:12px 4px 14px}.welcome h1{font-size:28px}.welcome p{font-size:11px}.feature-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.feature-card{min-height:83px;padding:10px;border-radius:14px}.feature-icon{font-size:17px;margin-bottom:4px}.feature-card b{font-size:12px}.feature-card span:last-child{font-size:9px}.composer-area{width:100%}.message-list{gap:14px}.msg{max-width:100%}.bubble{font-size:12px}.disclaimer{font-size:9px}.search-pill{display:none}}
+  </style>
 </head>
 <body>
   <div class="app">
     <aside class="sidebar">
       <div class="brand"><div class="brand-mark">✦</div>IssuePilot AI</div>
       <button class="new-chat" id="newChat">＋ &nbsp;New conversation</button>
-      <div class="side-label">Recents</div>
+      <nav class="side-nav" aria-label="Workspace">
+        <button class="nav-item current" type="button" data-nav="home" aria-current="page"><span class="nav-icon">⌂</span>Home</button>
+        <button class="nav-item" type="button" data-nav="issues"><span class="nav-icon">☷</span>Issues</button>
+        <button class="nav-item" type="button" data-nav="pulls"><span class="nav-icon">⑂</span>Pull requests</button>
+        <button class="nav-item" type="button" data-nav="tasks"><span class="nav-icon">✓</span>Tasks</button>
+        <button class="nav-item" type="button" data-nav="agents"><span class="nav-icon">✦</span>Agents</button>
+        <button class="nav-item" type="button" data-nav="repos"><span class="nav-icon">◇</span>Repositories</button>
+        <button class="nav-item" type="button" data-nav="tasks"><span class="nav-icon">⌁</span>Activity</button>
+        <button class="nav-item" type="button" data-nav="settings"><span class="nav-icon">⚙</span>Settings</button>
+      </nav>
+      <div class="side-label">Recent conversations</div>
       <div class="recent-list" id="recentList"><div class="empty-recents">Your conversations will appear here.</div></div>
-      <div class="side-bottom">I can classify an issue, suggest priority and labels, find possible duplicates, and draft a maintainer reply.<div class="online"><span class="dot"></span> Agent ready</div></div>
+      <div class="side-bottom"><strong>GitHub</strong><span>Configured · connects when needed</span><div class="online"><span class="dot"></span> Agent ready</div></div>
     </aside>
     <main class="main">
       <header class="topbar">
-        <div class="agent-info"><div class="agent-avatar">✦</div><div><div class="agent-name">IssuePilot agent</div><div class="agent-state"><span class="state-dot"></span>Ready to help</div></div></div>
-        <div class="mode">Read-only GitHub access</div>
+        <div class="repo-pill"><span class="repo-symbol">◉</span><strong id="repoPillText">Choose a repository</strong><span>⌄</span></div>
+        <div class="branch-pill"><span>⑂</span><span>Default branch</span><span>⌄</span></div>
+        <input class="search-pill" id="conversationSearch" type="search" aria-label="Search conversations" placeholder="⌕  Search conversations…">
+        <div class="top-actions"><span aria-hidden="true">♧</span><span class="profile-mark" aria-hidden="true">IP</span></div>
       </header>
+      <div class="workspace">
       <section class="chat-wrap" id="chatWrap">
         <div class="chat" id="chat">
-          <div class="welcome" id="welcome"><div class="welcome-icon"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="19" fill="none" stroke="#315c43" stroke-width="1.7"/><path d="M17 24h14M24 17v14" stroke="#315c43" stroke-width="1.8" stroke-linecap="round"/><circle cx="24" cy="24" r="5.5" fill="#e0e9db" stroke="#315c43" stroke-width="1.4"/></svg></div><div class="caps">ISSUEPILOT AI</div><h1>Ask IssuePilot about GitHub</h1><p>Ask about Git, GitHub, or issue triage—or share an issue for a read-only review.</p></div>
+          <div class="welcome" id="welcome"><div class="welcome-icon"><div class="brand-mark" style="width:64px;height:64px;border-radius:21px;font-size:34px">✦</div></div><div class="caps">ISSUEPILOT AI</div><h1>IssuePilot <span style="color:#4477ee">AI</span></h1><p>Your agent for GitHub issue triage, analysis, and fixes ready for your review.</p></div>
+          <div class="feature-grid" id="featureGrid">
+            <button class="feature-card" type="button" data-action="triage"><span class="feature-icon">⌕</span><b>Triage</b><span>Classify, prioritize, and find duplicates</span></button>
+            <button class="feature-card active" type="button" data-action="fix"><span class="feature-icon">‹/›</span><b>Fix</b><span>Prepare a fix and pull request</span></button>
+            <button class="feature-card" type="button" data-action="analyze"><span class="feature-icon">▥</span><b>Analyze</b><span>Understand issues and repo context</span></button>
+            <button class="feature-card" type="button" data-action="review"><span class="feature-icon">♢</span><b>Review</b><span>Get clear suggestions to review</span></button>
+          </div>
           <div class="message-list" id="messages"></div>
           <div class="suggestions" id="suggestions">
             <button class="suggestion" data-prompt="How do I triage an issue?">How do I triage an issue?</button>
@@ -64,12 +111,20 @@
           <div class="composer-area">
             <form class="composer" id="chatForm">
               <textarea id="chatInput" rows="2" aria-label="Message IssuePilot" placeholder="Ask about GitHub, paste a repo or issue link, or ask for a fix…"></textarea>
-              <div class="composer-bottom"><span class="composer-help">Enter to send · Shift + Enter for a new line</span><button class="send" id="sendButton" type="submit" aria-label="Send message">Ask IssuePilot&nbsp; ↑</button></div>
+              <div class="composer-bottom"><span class="composer-help">Enter to send · Shift + Enter for a new line</span><button class="send" id="sendButton" type="submit" aria-label="Send message">↑</button></div>
             </form>
-            <div class="disclaimer">IssuePilot reads GitHub issues only. Review suggestions before using them.</div>
+            <div class="disclaimer">IssuePilot works with GitHub. Review suggested changes before merging a pull request.</div>
           </div>
+          <section class="dashboard-tasks" aria-label="Recent conversations"><div class="dashboard-task-heading">Recent tasks <span>Saved in this browser</span></div><div class="task-list" id="taskList"><div class="task-empty">Your recent conversations and issue tasks will show here.</div></div></section>
         </div>
       </section>
+      <aside class="context-rail" aria-label="Repository and agent context">
+        <section class="rail-card"><div class="rail-title"><span>◉</span>Repository context</div><div class="repo-name" id="repoContextName">No repository selected</div><div class="context-row"><span>Current issue</span><strong id="issueContext">—</strong></div><div class="context-row"><span>Pull requests</span><strong>On request</strong></div></section>
+        <section class="rail-card"><div class="rail-title">Agent status</div><div class="agent-ready"><i class="dot"></i><span>Ready · connected on demand</span></div></section>
+        <section class="rail-card"><div class="rail-title">Quick actions</div><div class="quick-grid"><button class="quick-action" data-quick="new"><span class="qa-icon">＋</span>New task</button><button class="quick-action" data-quick="summarize"><span class="qa-icon">▤</span>Summarize</button><button class="quick-action" data-quick="pr"><span class="qa-icon">⑂</span>Create PR</button><button class="quick-action" data-quick="agent"><span class="qa-icon">↗</span>Run agent</button></div></section>
+        <section class="rail-card"><div class="rail-title">Review step</div><div class="usage-row"><span>Check Copilot’s changes before merging</span></div></section>
+      </aside>
+      </div>
     </main>
   </div>
   <script>
@@ -79,6 +134,11 @@
     const welcome = document.getElementById('welcome');
     const suggestions = document.getElementById('suggestions');
     const recentList = document.getElementById('recentList');
+    const taskList = document.getElementById('taskList');
+    const repoPillText = document.getElementById('repoPillText');
+    const repoContextName = document.getElementById('repoContextName');
+    const issueContext = document.getElementById('issueContext');
+    const conversationSearch = document.getElementById('conversationSearch');
     const STORAGE_KEY = 'issuepilot.chatHistory.v1';
     const ACTIVE_KEY = 'issuepilot.activeChat.v1';
     let pendingRepository = null;
@@ -86,6 +146,7 @@
     let threads = loadThreads();
     let activeThreadId = null;
     let activeIssue = null;
+    let selectedRepository = null;
     let conversation = [];
 
     function loadThreads(){
@@ -99,11 +160,25 @@
     }
     function renderRecents(){
       recentList.replaceChildren();
-      if(!threads.length){const empty=document.createElement('div');empty.className='empty-recents';empty.textContent='Your conversations will appear here.';recentList.appendChild(empty);return;}
-      threads.slice().sort((a,b)=>b.updatedAt-a.updatedAt).forEach(thread=>{
+      const query=(conversationSearch?.value||'').trim().toLowerCase();
+      const filtered=threads.slice().sort((a,b)=>b.updatedAt-a.updatedAt).filter(thread=>!query||`${thread.title} ${thread.items.map(item=>item.content).join(' ')}`.toLowerCase().includes(query));
+      if(!filtered.length){const empty=document.createElement('div');empty.className='empty-recents';empty.textContent=threads.length?'No matching conversations.':'Your conversations will appear here.';recentList.appendChild(empty);}
+      filtered.forEach(thread=>{
         const button=document.createElement('button');button.className=`recent-item${thread.id===activeThreadId?' active':''}`;button.type='button';button.textContent=thread.title||'New chat';button.title=thread.title||'New chat';button.addEventListener('click',()=>openThread(thread.id));recentList.appendChild(button);
       });
+      taskList.replaceChildren();
+      const recentTasks=filtered.slice(0,4);
+      if(!recentTasks.length){const empty=document.createElement('div');empty.className='task-empty';empty.textContent='Your recent conversations and issue tasks will show here.';taskList.appendChild(empty);}
+      recentTasks.forEach(thread=>{const row=document.createElement('button');row.type='button';row.className='task-row';const title=thread.title||'New conversation';const kind=/\bfix|pull request\b/i.test(title)?'Fix':/\btriage|issue\b/i.test(title)?'Triage':'Chat';row.innerHTML=`<span class="task-status">✦</span><span class="task-name" title="${escapeHtml(title)}">${escapeHtml(title)}</span><span class="task-kind">${kind}</span><span class="task-time">${relativeTime(thread.updatedAt)}</span>`;row.addEventListener('click',()=>openThread(thread.id));taskList.appendChild(row);});
     }
+    function relativeTime(timestamp){const minutes=Math.max(0,Math.floor((Date.now()-(timestamp||Date.now()))/60000));if(minutes<1)return'now';if(minutes<60)return`${minutes}m`;const hours=Math.floor(minutes/60);if(hours<24)return`${hours}h`;return`${Math.floor(hours/24)}d`;}
+    function setRepository(repo){
+      if(!repo)return;selectedRepository={owner:repo.owner,repo:repo.repo};
+      const name=`${repo.owner}/${repo.repo}`;repoPillText.textContent=name;repoContextName.textContent=name;
+      if(activeIssue&&activeIssue.owner===repo.owner&&activeIssue.repo===repo.repo)issueContext.textContent=`#${activeIssue.issue_number}`;
+      const thread=threads.find(item=>item.id===activeThreadId);if(thread){thread.selectedRepository=selectedRepository;persist();}
+    }
+    function restoreRepository(repo){if(repo)setRepository(repo);else{selectedRepository=null;repoPillText.textContent='Choose a repository';repoContextName.textContent='No repository selected';issueContext.textContent='—';}}
     function saveActive(){
       const thread=threads.find(item=>item.id===activeThreadId);if(!thread)return;
       thread.context=conversation;thread.pendingRepository=pendingRepository;thread.updatedAt=Date.now();
@@ -113,6 +188,7 @@
       if(busy)return;
       const thread=threads.find(item=>item.id===id);if(!thread)return;
       activeThreadId=id;conversation=thread.context||[];pendingRepository=thread.pendingRepository||null;activeIssue=thread.activeIssue||null;
+      restoreRepository(thread.selectedRepository||(activeIssue?{owner:activeIssue.owner,repo:activeIssue.repo}:null));if(activeIssue)issueContext.textContent=`#${activeIssue.issue_number}`;
       list.replaceChildren();
       for(const item of thread.items)addMessage(item.content,item.role,false,false);
       document.body.classList.toggle('chatting',thread.items.length>0);
@@ -120,7 +196,7 @@
       persist();renderRecents();scrollBottom();input.focus();
     }
     function startNewChat(){
-      activeThreadId=null;conversation=[];pendingRepository=null;activeIssue=null;list.replaceChildren();document.body.classList.remove('chatting');welcome.style.display='block';suggestions.style.display='flex';input.value='';input.style.height='auto';persist();renderRecents();input.focus();
+      activeThreadId=null;conversation=[];pendingRepository=null;activeIssue=null;restoreRepository(null);list.replaceChildren();document.body.classList.remove('chatting');welcome.style.display='block';suggestions.style.display='flex';input.value='';input.style.height='auto';persist();renderRecents();input.focus();
     }
 
     function escapeHtml(value) {
@@ -133,7 +209,7 @@
       document.body.classList.add('chatting');
       welcome.style.display = 'none'; suggestions.style.display = 'none';
       if(record&&role==='user'&&!activeThreadId){
-        const thread={id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random()),title:text.trim().replace(/\s+/g,' ').slice(0,42)||'New chat',items:[],context:[],pendingRepository:null,activeIssue:null,updatedAt:Date.now()};
+        const thread={id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random()),title:text.trim().replace(/\s+/g,' ').slice(0,42)||'New chat',items:[],context:[],pendingRepository:null,activeIssue:null,selectedRepository,updatedAt:Date.now()};
         threads.unshift(thread);activeThreadId=thread.id;conversation=thread.context;
       }
       const row = document.createElement('div'); row.className = `msg ${role}`;
@@ -150,7 +226,7 @@
       scrollBottom(); return row;
     }
     function scrollBottom(){ const wrap=document.getElementById('chatWrap'); requestAnimationFrame(()=>wrap.scrollTop=wrap.scrollHeight); }
-    function setBusy(value){busy=value;sendButton.disabled=value;sendButton.innerHTML=value?'<span class="typing"><i></i><i></i><i></i></span>':'Ask IssuePilot&nbsp; ↑';}
+    function setBusy(value){busy=value;sendButton.disabled=value;sendButton.innerHTML=value?'<span class="typing"><i></i><i></i><i></i></span>':'↑';}
     function parseGithubUrl(text){
       const match=text.match(/https?:\/\/github\.com\/([A-Za-z0-9-]{1,39})\/([A-Za-z0-9_.-]{1,100})(?:\/issues\/([1-9][0-9]*))?(?:\.git)?\/?/i);
       if(!match)return null;
@@ -167,7 +243,7 @@
       try{
         const response=await fetch(`/issues/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}/latest-open`);
         const data=await response.json();if(!response.ok)throw new Error(data.detail||`Request failed (${response.status})`);
-        activeIssue={owner:repo.owner,repo:repo.repo,issue_number:data.issue_number,title:data.title};
+        activeIssue={owner:repo.owner,repo:repo.repo,issue_number:data.issue_number,title:data.title};issueContext.textContent=`#${data.issue_number}`;setRepository(repo);
         typing.remove();addMessage(`I found the latest open issue, #${data.issue_number}: ${data.title}. I’ll review it now.`);
       }catch(error){
         typing.remove();
@@ -189,6 +265,7 @@
         const data=await response.json(); if(!response.ok)throw new Error(data.detail||`Request failed (${response.status})`);
         const issueNumber=data.issue_number||issue;
         activeIssue={owner:repo.owner,repo:repo.repo,issue_number:Number(issueNumber),title:data.issue_title||''};
+        issueContext.textContent=`#${issueNumber}`;setRepository(repo);
         const href=`https://github.com/${repo.owner}/${repo.repo}/issues/${issueNumber}`;
         typing.remove(); addMessage(issue? 'I’ve finished reviewing the issue. Here’s what I found:' : `I found the latest open issue, #${issueNumber}${data.issue_title?` — ${data.issue_title}`:''}. Here’s my review:`);
         addMessage(triageCard(data,href),'assistant',true,true);
@@ -259,6 +336,7 @@
       addMessage(clean,'user');
       const parsed=parseGithubUrl(clean);
       if(parsed){
+        setRepository(parsed);issueContext.textContent='—';
         activeIssue=null;
         if(parsed.issue){pendingRepository=null;await runTriage(parsed,parsed.issue);return;}
         pendingRepository=null;
@@ -287,6 +365,32 @@
       if(statusButton)checkFixStatus(statusButton.dataset.fixJob);
     });
     document.getElementById('newChat').addEventListener('click',startNewChat);
+    document.querySelectorAll('[data-nav]').forEach(button=>button.addEventListener('click',()=>{
+      const destination=button.dataset.nav;
+      if(destination==='home'){startNewChat();return;}
+      if(destination==='issues'){preparePrompt(selectedRepository?`https://github.com/${selectedRepository.owner}/${selectedRepository.repo}`:'Paste a GitHub repository or issue link to open Issues.');return;}
+      if(destination==='pulls'){preparePrompt(activeIssue?`Please fix issue #${activeIssue.issue_number} and prepare a pull request.`:'Paste an issue link before asking IssuePilot to prepare a pull request.');return;}
+      if(destination==='tasks')taskList.scrollIntoView({behavior:'smooth',block:'center'});
+      if(destination==='agents')document.querySelector('.agent-ready').scrollIntoView({behavior:'smooth',block:'center'});
+      if(destination==='repos')preparePrompt('Paste the GitHub repository link you want to use.');
+      if(destination==='settings')document.querySelector('.side-bottom').scrollIntoView({behavior:'smooth',block:'center'});
+    }));
+    conversationSearch.addEventListener('input',renderRecents);
+    function preparePrompt(text){input.value=text;input.focus();input.dispatchEvent(new Event('input'));}
+    document.querySelectorAll('[data-action]').forEach(button=>button.addEventListener('click',()=>{
+      const task=button.dataset.action;
+      if(task==='triage')preparePrompt('Paste a GitHub repository or issue link to start triage.');
+      if(task==='fix')preparePrompt(activeIssue?`Please fix issue #${activeIssue.issue_number} and prepare a pull request.`:'Paste a repository or issue link, then tell me what you want fixed.');
+      if(task==='analyze')preparePrompt('Explain the latest open issue in the GitHub repository I share.');
+      if(task==='review')preparePrompt(activeIssue?`Review the suggested triage for issue #${activeIssue.issue_number}.`:'Paste a GitHub issue link and I’ll review it.');
+    }));
+    document.querySelectorAll('[data-quick]').forEach(button=>button.addEventListener('click',()=>{
+      const action=button.dataset.quick;
+      if(action==='new'){startNewChat();return;}
+      if(action==='summarize')preparePrompt(activeIssue?`Summarize GitHub issue #${activeIssue.issue_number}.`:'Paste a GitHub issue link to summarize it.');
+      if(action==='pr')preparePrompt(activeIssue?`Please fix issue #${activeIssue.issue_number} and prepare a pull request.`:'Paste a GitHub issue link, then ask me to prepare a pull request.');
+      if(action==='agent')preparePrompt('Paste the GitHub repository link you want me to work on.');
+    }));
     renderRecents();
     const savedActive=localStorage.getItem(ACTIVE_KEY);
     if(savedActive&&threads.some(thread=>thread.id===savedActive))openThread(savedActive);
