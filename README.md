@@ -175,18 +175,18 @@ Install the required dependencies.
 npm install
 ```
 
-### 6. Frontend Environment Variables
+### 6. Supabase Authentication Environment Variables
 
-Create a `.env` file inside the frontend directory.
+For local development, set these in the repository root `.env`. For Vercel, set them in the project's **Production** environment and redeploy.
 
 ```env
-VITE_SUPABASE_URL=your_supabase_url
-VITE_SUPABASE_PUBLISHABLE_KEY=your_supabase_publishable_key
-VITE_API_URL=http://localhost:8000
+SUPABASE_URL=your_supabase_project_url
+SUPABASE_PUBLISHABLE_KEY=your_sb_publishable_key
+APP_BASE_URL=http://localhost:8000
+SESSION_SECRET=your_session_secret_of_at_least_32_characters
 ```
 
-The Supabase URL and publishable key can be obtained from
-the Supabase dashboard.
+On Vercel, use the public HTTPS site origin for `APP_BASE_URL`. Add that origin with `/auth/supabase/callback` appended to the allowed redirect URLs in Supabase Authentication. The backend reads the unprefixed variable names shown above. Generate the session secret with `openssl rand -hex 32` when setting up a new deployment.
 
 ### 7. Configure Google Authentication
 

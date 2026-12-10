@@ -34,6 +34,12 @@ def theme_stylesheet():
     return FileResponse(STATIC_DIR / "theme.css", media_type="text/css")
 
 
+@app.get("/assets/inter-v4.1.woff2", include_in_schema=False)
+def inter_font():
+    return FileResponse(STATIC_DIR / "inter-v4.1.woff2", media_type="font/woff2",
+                        headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
 @app.get("/")
 def home():
     return FileResponse(
@@ -77,10 +83,14 @@ def account_page(request: Request):
     }.get(request.query_params.get("auth"), "")
     token = form_token(request)
     html = (STATIC_DIR / "account.html").read_text(encoding="utf-8")
+    before_google, google_section, after_google = html.split("<!-- SIGNIN_ONLY -->")
+    html = before_google + ("" if signup else google_section) + after_google
     html = (
         html.replace("__TITLE__", "Create your account" if signup else "Sign in to IssuePilot AI")
         .replace("__DESCRIPTION__", "Create an account to open your workspace." if signup else "Use your email or Google account to open your workspace.")
         .replace("__MODE__", "signup" if signup else "signin")
+        .replace("__SIGNIN_NAV__", '' if signup else 'class="theme-selection" aria-current="page"')
+        .replace("__SIGNUP_NAV__", 'class="theme-selection" aria-current="page"' if signup else '')
         .replace("__FORM_LABEL__", "Create account" if signup else "Sign in")
         .replace("__SIGNUP_ONLY__", "" if signup else "hidden disabled")
         .replace("__PASSWORD_RULE__", 'minlength="15"' if signup else "")
