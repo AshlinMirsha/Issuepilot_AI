@@ -335,7 +335,12 @@ def test_supabase_google_sign_in_still_starts(workspace, monkeypatch):
     monkeypatch.setattr(settings, "SUPABASE_PUBLISHABLE_KEY", SecretStr("sb_publishable_test"))
     monkeypatch.setattr(settings, "APP_BASE_URL", ORIGIN)
 
-    async def exchange(*args, **kwargs):
+    async def exchange(config, endpoint, payload, **params):
+        assert config.auth_url == "https://project.supabase.co/auth/v1"
+        assert endpoint == "token"
+        assert payload["auth_code"] == "google-code"
+        assert len(payload["code_verifier"]) > 32
+        assert params == {"grant_type": "pkce"}
         return {"user": {"id": SUPABASE_USER_ID}, "access_token": "supabase-token",
                 "provider_token": "google-provider-token", "expires_in": 3600}
 
@@ -347,7 +352,52 @@ def test_supabase_google_sign_in_still_starts(workspace, monkeypatch):
         target = urlsplit(oauth.headers["location"])
         assert target.hostname == "project.supabase.co"
         assert parse_qs(target.query)["provider"] == ["google"]
+        assert parse_qs(target.query)["redirect_to"] == [ORIGIN + "/auth/supabase/callback"]
         assert re.search(r"issuepilot_google=", oauth.headers["set-cookie"])
         callback = browser.get("/auth/supabase/callback", params={"code": "google-code"})
         assert callback.headers["location"] == "/workspace"
         assert browser.get("/api/workspace").json()["github"] is None
+
+
+@pytest.mark.parametrize("provider", ["google", "github"])
+def test_supabase_oauth_requires_the_callback_origin(supabase_github, monkeypatch, provider):
+    production = "https://app.example.test"
+    monkeypatch.setattr(settings, "APP_BASE_URL", production)
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "legacy-client")
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_SECRET", SecretStr("legacy-secret"))
+    monkeypatch.setattr(settings, "GOOGLE_REDIRECT_URI", ORIGIN + "/auth/google/callback")
+
+    for origin in (ORIGIN, "http://app.example.test", "https://app.example.test:8443"):
+        with TestClient(app, base_url=origin, follow_redirects=False) as browser:
+            response = browser.get(f"/auth/{provider}")
+            assert response.headers["location"] == f"/signin?auth={provider}-wrong-origin"
+            assert "set-cookie" not in response.headers
+
+    with TestClient(app, base_url=production, follow_redirects=False) as browser:
+        response = browser.get(f"/auth/{provider}")
+        target = urlsplit(response.headers["location"])
+        assert (target.hostname, target.path) == ("project.supabase.co", "/auth/v1/authorize")
+        params = parse_qs(target.query)
+        assert params["provider"] == [provider]
+        assert params["redirect_to"] == [production + "/auth/supabase/callback"]
+        assert "redirect_uri" not in params
+        assert "Secure" in response.headers["set-cookie"]
+
+
+def test_direct_google_oauth_uses_explicit_callback_without_supabase(workspace, monkeypatch):
+    client, _ = workspace
+    callback = ORIGIN + "/auth/google/callback"
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_ID", "legacy-client")
+    monkeypatch.setattr(settings, "GOOGLE_CLIENT_SECRET", SecretStr("legacy-secret"))
+    monkeypatch.setattr(settings, "GOOGLE_REDIRECT_URI", callback)
+
+    with client(None) as browser:
+        response = browser.get("/auth/google")
+        target = urlsplit(response.headers["location"])
+        assert target.hostname == "accounts.google.com"
+        assert parse_qs(target.query)["redirect_uri"] == [callback]
+
+    with TestClient(app, base_url="http://localhost:8000", follow_redirects=False) as browser:
+        response = browser.get("/auth/google")
+        assert response.headers["location"] == "/signin?auth=google-wrong-origin"
+        assert "set-cookie" not in response.headers

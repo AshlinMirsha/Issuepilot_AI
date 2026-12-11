@@ -37,7 +37,7 @@ def signing_key() -> str:
     return settings.SESSION_SECRET.get_secret_value() if settings.SESSION_SECRET else ""
 
 
-def auth_enabled() -> bool:
+def legacy_google_enabled() -> bool:
     try:
         uri = urlsplit(settings.GOOGLE_REDIRECT_URI or "")
     except ValueError:
@@ -257,6 +257,19 @@ async def password_account(request: Request):
     return response
 
 
+def matches_callback_origin(request: Request, callback_url: str) -> bool:
+    # The browser must return to the origin that received the PKCE cookie.
+    incoming = urlsplit(str(request.url))
+    callback = urlsplit(callback_url)
+    if (incoming.scheme, incoming.hostname) != (callback.scheme, callback.hostname):
+        return False
+    default_port = 443 if callback.scheme == "https" else 80
+    try:
+        return (incoming.port or default_port) == (callback.port or default_port)
+    except ValueError:
+        return False
+
+
 def start_supabase_oauth(request: Request, config: supabase_auth.SupabaseConfig,
                          provider: str, account_path: str, subject: str = ""):
     verifier, challenge = new_pkce()
@@ -278,7 +291,7 @@ def start_github_login(request: Request, mode: str = "signin"):
     page = "/workspace/repositories?github=" if subject else "/signin?auth=github-"
     if not config or len(signing_key()) < 32:
         return redirect(page + "unavailable")
-    if urlsplit(config.callback_url).netloc.casefold() != request.url.netloc.casefold():
+    if not matches_callback_origin(request, config.callback_url):
         return redirect(page + "wrong-origin")
     if subject and not github_token_cipher():
         return redirect(page + "storage-unavailable")
@@ -292,9 +305,13 @@ def start_google_login(request: Request, mode: str = "signin"):
         config = supabase_auth.config()
         if not config or len(signing_key()) < 32:
             return redirect(f"{account_path}?auth=unavailable")
+        if not matches_callback_origin(request, config.callback_url):
+            return redirect(f"{account_path}?auth=google-wrong-origin")
         return start_supabase_oauth(request, config, "google", account_path)
-    if not auth_enabled():
+    if not legacy_google_enabled():
         return redirect(f"{account_path}?auth=unavailable")
+    if not matches_callback_origin(request, settings.GOOGLE_REDIRECT_URI or ""):
+        return redirect(f"{account_path}?auth=google-wrong-origin")
     state = secrets.token_urlsafe(32)
     verifier, challenge = new_pkce()
     params = urlencode({
@@ -313,7 +330,7 @@ def start_google_login(request: Request, mode: str = "signin"):
 
 @router.get("/google/callback")
 async def google_callback(request: Request, code: str = "", state: str = ""):
-    if supabase_auth.selected() or not auth_enabled():
+    if supabase_auth.selected() or not legacy_google_enabled():
         return redirect("/signin?auth=unavailable")
     flow = read_cookie(request, FLOW_COOKIE)
     account_path = "/signup" if flow.get("account_path") == "/signup" else "/signin"

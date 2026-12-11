@@ -85,13 +85,17 @@ Open `http://127.0.0.1:8000`. Create a root `.env` using `.env.example` as a ref
 | `GITHUB_MCP_URL` | Optional trusted MCP server that enables the Copilot toolset and accepts the connected user's GitHub OAuth token. Copilot eligibility, repository write access, and organization policies still apply. |
 | `NVIDIA_API_KEY`, `NVIDIA_MODEL`, `GROQ_API_KEY`, `GROQ_MODEL` | AI provider settings for triage and chat. |
 
-Configure the GitHub OAuth client ID and secret in the GitHub provider settings in Supabase. GitHub's authorization callback is the Supabase URL ending in `/auth/v1/callback`. Supabase then redirects to IssuePilot's `/auth/supabase/callback`. Set the Supabase Site URL to the primary app origin, and allow the exact callback URL for each app environment.
+For Google and GitHub sign-in through Supabase, configure both providers in **Supabase → Authentication → Sign In / Providers** with their matching OAuth client IDs and secrets. Copy each provider's **Callback URL** from Supabase. For a hosted project it has the form `https://<project-ref>.supabase.co/auth/v1/callback`. Register that URL in **Google Auth Platform → Clients → Authorized redirect URIs** and in **GitHub → Settings → Developer settings → OAuth Apps → Authorization callback URL**.
+
+Under **Supabase → Authentication → URL Configuration**, set **Site URL** to the production IssuePilot origin. Add each IssuePilot callback to **Redirect URLs**, such as `https://issuepilot-ai.vercel.app/auth/supabase/callback` and `http://127.0.0.1:8000/auth/supabase/callback`. Start sign-in on the origin in `APP_BASE_URL` so the browser returns with the cookie needed to finish sign-in. Local IssuePilot runs that use hosted Supabase share the hosted Supabase provider callback.
+
+Deployments that run without Supabase can still use direct Google sign-in. For those deployments, set the optional `GOOGLE_*` variables and register the exact `GOOGLE_REDIRECT_URI` ending in `/auth/google/callback` with that Google OAuth client.
 
 **Continue with GitHub** signs in and authorizes the workspace in one flow. **Connect GitHub** from an existing session requires Supabase to return that same account. The app requests the `repo` scope, encrypts the GitHub provider token in the workspace database, and uses it for GitHub reads and Copilot requests. Reconnect if GitHub revokes a token. Organization approval and SSO controls still apply.
 
 ### Vercel
 
-Deploy the repository root as a FastAPI project. Set the variables above in the appropriate Vercel environment and deploy again to load them. Use the registered callback origin to begin the GitHub connection. For Preview, use a stable hostname included in the Supabase redirect allowlist. Triage and Copilot submission run within the request for up to 45 seconds, so enable Fluid Compute or configure a function duration that exceeds that budget. The Tasks view can check Copilot progress independently of the submission request.
+Deploy the repository root as a FastAPI project. Set `APP_BASE_URL=https://issuepilot-ai.vercel.app` for Production and use the canonical `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` names. OAuth client credentials for both providers are managed in Supabase. Deploy again after changing Vercel environment variables. For Preview sign-in, set `APP_BASE_URL` to a stable Preview origin and add its exact callback to Supabase. Triage and Copilot submission run within the request for up to 45 seconds, so enable Fluid Compute or configure a function duration that exceeds that budget. The Tasks view can check Copilot progress independently of the submission request.
 
 Run backend tests with `python -m pytest -q`.
 

@@ -98,6 +98,7 @@ def account_page(request: Request):
     message = {
         "failed": "Google sign-in was not completed. Please try again.",
         "unavailable": "Google sign-in is not configured for this deployment.",
+        "google-wrong-origin": "Open IssuePilot on the address registered for Google sign-in and try again.",
         "github-failed": "GitHub sign-in was not completed. Try Continue with GitHub again.",
         "github-unavailable": "GitHub sign-in is unavailable. Check the Supabase settings for this deployment.",
         "github-wrong-origin": "Open IssuePilot on the address registered for its Supabase callback and try again.",
