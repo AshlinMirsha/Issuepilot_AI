@@ -1,7 +1,9 @@
 import logging
 import re
 
-from app.agents.state import AgentState
+from langgraph.runtime import Runtime
+
+from app.agents.state import AgentState, WorkflowContext
 from app.services.duplicate_service import DuplicateService
 from app.services.github_service import GitHubService
 from app.services.triage_service import TriageService
@@ -15,8 +17,9 @@ INJECTION_PATTERNS = re.compile(
 )
 
 
-async def fetch_issue(state: AgentState) -> dict:
-    issue = await GitHubService().get_issue(state["owner"], state["repo"], state["issue_number"])
+async def fetch_issue(state: AgentState, runtime: Runtime[WorkflowContext]) -> dict:
+    github = runtime.context["github"] if runtime.context else GitHubService()
+    issue = await github.get_issue(state["owner"], state["repo"], state["issue_number"])
     title = issue.get("title")
     body = issue.get("body") or ""
     if not isinstance(title, str) or len(title) > 500 or not isinstance(body, str) or len(body) > 20_000:
@@ -24,11 +27,12 @@ async def fetch_issue(state: AgentState) -> dict:
     return {"title": title, "body": body, "status": "analyzing"}
 
 
-async def find_duplicates(state: AgentState) -> dict:
+async def find_duplicates(state: AgentState, runtime: Runtime[WorkflowContext]) -> dict:
     if "title" not in state:
         raise ValueError("Issue must be fetched first")
     try:
-        duplicates = await DuplicateService().find_duplicates(
+        github = runtime.context["github"] if runtime.context else GitHubService()
+        duplicates = await DuplicateService(github=github).find_duplicates(
             owner=state["owner"], repo=state["repo"], issue_number=state["issue_number"],
             title=state["title"], body=state.get("body", ""),
         )

@@ -1,0 +1,353 @@
+import re
+from urllib.parse import parse_qs, urlsplit
+
+import httpx
+import pytest
+from cryptography.fernet import Fernet
+from fastapi.testclient import TestClient
+from pydantic import SecretStr
+
+from app.config import Settings, settings
+from app.main import app
+from app.routes.auth import SESSION_COOKIE, encode_cookie
+from app.schemas.triage import TriageResult
+from app.services import supabase_auth
+from app.services.github_mcp_service import GitHubMCPService
+from app.services.github_service import GitHubService
+from app.services.triage_service import TriageService
+from app.workspace_store import WorkspaceStore, WorkspaceUnavailable, database_url
+
+
+WORKSPACE_HEADERS = {"X-IssuePilot-Request": "workspace"}
+ORIGIN = "http://127.0.0.1:8000"
+REPOSITORY = {
+    "id": 42, "owner": {"login": "example"}, "name": "private-repo",
+    "private": True, "description": "Private project", "language": "Python",
+    "default_branch": "main", "permissions": {"push": True},
+}
+ISSUE = {
+    "number": 7, "title": "Incorrect layout", "body": "The action overlaps another label.", "state": "open",
+    "html_url": "https://github.com/example/private-repo/issues/7",
+    "labels": [{"name": "bug"}], "user": {"login": "reporter"}, "created_at": "2025-01-01T00:00:00Z",
+}
+
+
+@pytest.fixture
+def workspace(tmp_path, monkeypatch):
+    key = Fernet.generate_key()
+    monkeypatch.delenv("VERCEL", raising=False)
+    monkeypatch.delenv("RENDER", raising=False)
+    monkeypatch.setattr(settings, "SESSION_SECRET", SecretStr("test-session-secret-with-more-than-32-characters"))
+    monkeypatch.setattr(settings, "SUPABASE_URL", None)
+    monkeypatch.setattr(settings, "SUPABASE_PUBLISHABLE_KEY", None)
+    monkeypatch.setattr(settings, "GITHUB_TOKEN_ENCRYPTION_KEY", SecretStr(key.decode()))
+    monkeypatch.setattr(settings, "WORKSPACE_DATABASE_URL", SecretStr(f"sqlite:///{tmp_path}/workspace.db"))
+    monkeypatch.setenv("GITHUB_TOKEN", "shared-token-must-never-be-used")
+
+    def link(subject, github_id, token):
+        WorkspaceStore(subject).connect(github_id, subject, Fernet(key).encrypt(token.encode()).decode())
+
+    def client(subject):
+        instance = TestClient(app, base_url=ORIGIN, follow_redirects=False)
+        if subject:
+            config = supabase_auth.config()
+            claims = {"issuer": config.auth_url} if config else {}
+            instance.cookies.set(SESSION_COOKIE, encode_cookie(SESSION_COOKIE, subject, 60, **claims))
+        return instance
+
+    return client, link
+
+
+@pytest.fixture
+def github_api(monkeypatch):
+    calls = []
+
+    async def get(client, url, params=None):
+        token = client._headers().get("Authorization")
+        calls.append((url, params, token))
+        request = httpx.Request("GET", url)
+        if token != "Bearer user-one-token":
+            raise httpx.HTTPStatusError("forbidden", request=request, response=httpx.Response(404, request=request))
+        headers = {}
+        if url.endswith("/user/repos"):
+            result = [REPOSITORY] if params["page"] == 1 else [
+                {**REPOSITORY, "id": 43, "name": "public-repo", "private": False},
+            ]
+            if params["page"] == 1:
+                headers["Link"] = '<https://api.github.com/user/repos?page=2>; rel="next"'
+        elif url.endswith("/search/issues"):
+            result = {"items": [{**ISSUE, "repository_url": "https://api.github.com/repos/example/private-repo"},
+                                {**ISSUE, "repository_url": "https://api.github.com/repos/other/private-repo"}]}
+        elif url.endswith("/issues"):
+            result = [ISSUE, {**ISSUE, "number": 8, "pull_request": {}}]
+        elif url.endswith("/issues/7"):
+            result = ISSUE
+        else:
+            result = REPOSITORY
+        return httpx.Response(200, request=request, json=result, headers=headers)
+
+    monkeypatch.setattr(GitHubService, "_get", get)
+    return calls
+
+
+def test_repository_pages_issue_filters_and_user_isolation(workspace, github_api):
+    client, connect = workspace
+    connect("account-one", 11, "user-one-token")
+    connect("account-two", 12, "user-two-token")
+    with client("account-one") as first, client("account-two") as second, client(None) as anonymous:
+        assert anonymous.get("/api/repositories").status_code == 401
+        assert anonymous.get("/workspace/issues").headers["location"] == "/signin"
+        assert first.get("/workspace/issues").status_code == 200
+        assert first.put("/api/workspace/repository", json={"owner": "example", "repo": "private-repo"}).status_code == 403
+        first_page = first.get("/api/repositories").json()
+        assert first_page["has_more"] and first_page["items"][0]["visibility"] == "private"
+        second_page = first.get("/api/repositories?page=2").json()
+        assert not second_page["has_more"] and second_page["items"][0]["visibility"] == "public"
+        route = "/api/workspace/repository"
+        selection = {"owner": "example", "repo": "private-repo"}
+        assert first.put(route, json=selection, headers=WORKSPACE_HEADERS).status_code == 200
+        assert first.put(route, json=selection, headers=WORKSPACE_HEADERS).status_code == 200
+        assert second.put(route, json=selection, headers=WORKSPACE_HEADERS).status_code == 404
+        assert second.get("/api/workspace").json()["repository"] is None
+        assert first.get("/api/workspace").json()["repository"]["default_branch"] == "main"
+        result = first.get("/issues/example/private-repo?state=open")
+        assert result.headers["cache-control"] == "private, no-store"
+        assert result.json()["items"] == [{
+            "number": 7, "title": "Incorrect layout", "state": "open", "labels": ["bug"],
+            "author": "reporter", "created_at": "2025-01-01T00:00:00Z",
+        }]
+        assert first.get("/issues/example/private-repo", params={"q": '" repo:other/private-repo'}).json()["items"][0]["number"] == 7
+        search_call = next(params for url, params, _ in github_api if url.endswith("/search/issues"))
+        assert search_call["q"] == 'repo:example/private-repo is:issue "repo:other/private-repo" in:title,body'
+        assert first.get("/issues/example/private-repo?q=%237&state=closed").json()["items"] == []
+        assert second.get("/issues/example/private-repo/7").status_code == 404
+        assert [e["event"] for e in first.get("/api/activity").json()["items"]] == ["repository_selected"]
+        assert second.get("/api/activity").json()["items"] == []
+        assert "user-one-token" not in first.get("/api/workspace").text
+        assert all(token != "Bearer shared-token-must-never-be-used" for _, _, token in github_api)
+
+
+def test_triage_records_completion_and_failure(workspace, github_api, monkeypatch):
+    client, connect = workspace
+    connect("account-one", 11, "user-one-token")
+
+    async def analyze(self, **kwargs):
+        return TriageResult(classification="bug", priority="low", summary="Layout regression.",
+                            suggested_labels=["bug"], maintainer_response="Thanks for the report.",
+                            prompt_injection_detected=False, confidence=0.9)
+
+    monkeypatch.setattr(TriageService, "analyze", analyze)
+    with client("account-one") as first, client("account-two") as second:
+        response = first.post("/issues/example/private-repo/7/triage", headers=WORKSPACE_HEADERS)
+        assert response.status_code == 200, response.text
+        assert response.json()["classification"] == "bug"
+        assert first.post("/issues/example/private-repo/999/triage", headers=WORKSPACE_HEADERS).status_code != 200
+        items = first.get("/api/tasks").json()["items"]
+        assert {(item["issue_number"], item["status"]) for item in items} == {(7, "completed"), (999, "failed")}
+        assert next(item for item in items if item["issue_number"] == 7)["result"]["summary"] == "Layout regression."
+        assert second.get("/api/tasks").json()["items"] == []
+        assert len(first.get("/api/activity").json()["items"]) == 4
+        assert all(token == "Bearer user-one-token" for _, _, token in github_api)
+
+
+def test_fix_tracks_provider_results_without_cross_account_access(workspace, github_api, monkeypatch):
+    client, connect = workspace
+    connect("account-one", 11, "user-one-token")
+    connect("account-two", 12, "user-two-token")
+    statuses = iter(["running", "completed"])
+
+    async def start(service, **kwargs):
+        assert service.token == "user-one-token"
+        assert kwargs["user_prompt"] == "Fix the layout"
+        return {"job_id": "job-example", "status": None,
+                "pull_request_url": "https://github.com/example/private-repo/pull/17"}
+
+    async def refresh(service, **kwargs):
+        assert service.token == "user-one-token"
+        assert kwargs["job_id"] == "job-example"
+        return {"job_id": "job-example", "status": next(statuses)}
+
+    monkeypatch.setattr(GitHubMCPService, "start_fix", start)
+    monkeypatch.setattr(GitHubMCPService, "get_job_status", refresh)
+    with client("account-one") as first, client("account-two") as second:
+        path = "/issues/example/private-repo/7/fix"
+        assert first.post(path, json={"prompt": "Fix the layout"}).status_code == 403
+        monkeypatch.setitem(REPOSITORY, "permissions", {"pull": True})
+        assert first.post(path, headers=WORKSPACE_HEADERS, json={"prompt": "Fix the layout"}).status_code == 403
+        assert first.get("/api/tasks").json()["items"] == []
+        monkeypatch.setitem(REPOSITORY, "permissions", {"push": True})
+        response = first.post(path, headers=WORKSPACE_HEADERS, json={"prompt": "Fix the layout"})
+        assert response.status_code == 200, response.text
+        assert response.json()["status"] == "pending"
+        task_id = response.json()["task_id"]
+        path = f"/api/tasks/{task_id}/refresh"
+        assert second.post(path, headers=WORKSPACE_HEADERS).status_code == 404
+        assert first.post(path, headers=WORKSPACE_HEADERS).json()["status"] == "running"
+        assert first.post(path, headers=WORKSPACE_HEADERS).json()["status"] == "completed"
+        assert first.post(path, headers=WORKSPACE_HEADERS).json()["status"] == "completed"
+        events = first.get("/api/activity").json()["items"]
+        assert {(e["event"], e["status"]) for e in events} == {("fix_requested", "pending"), ("task_result", "completed")}
+
+
+SUPABASE_USER_ID = "44b59e13-e1f8-4204-aa1e-9d4218777998"
+SUPABASE_SUBJECT = "supabase:" + SUPABASE_USER_ID
+
+
+@pytest.fixture
+def supabase_github(workspace, github_api, monkeypatch):
+    client, connect = workspace
+    monkeypatch.setattr(settings, "SUPABASE_URL", "https://project.supabase.co")
+    monkeypatch.setattr(settings, "SUPABASE_PUBLISHABLE_KEY", SecretStr("sb_publishable_test"))
+    monkeypatch.setattr(settings, "APP_BASE_URL", ORIGIN)
+    session = {"user": {"id": SUPABASE_USER_ID, "identities": [
+        {"provider": "github", "identity_data": {"sub": "29"}},
+    ]}, "access_token": "supabase-token", "provider_token": "user-one-token", "expires_in": 3600}
+    exchanges = []
+
+    async def exchange(config, endpoint, payload, **params):
+        exchanges.append((endpoint, params))
+        assert config.auth_url == "https://project.supabase.co/auth/v1"
+        assert payload["auth_code"] == "provider-code"
+        assert len(payload["code_verifier"]) > 32
+        assert params["grant_type"] == "pkce"
+        return session
+
+    async def user(github):
+        assert github.token == "user-one-token"
+        return {"id": 29, "login": "octo"}, {"repo"}
+
+    monkeypatch.setattr(supabase_auth, "post", exchange)
+    monkeypatch.setattr(GitHubService, "user", user)
+    return client, session, exchanges
+
+
+def test_github_signin_exchanges_code_and_loads_private_repositories(supabase_github):
+    client, _, exchanges = supabase_github
+    with client(None) as browser:
+        signin = browser.get("/signin")
+        assert "Continue with GitHub" in signin.text
+        assert "Continue with Google" in signin.text
+        assert "Continue with GitHub" not in browser.get("/signup").text
+        auth = browser.get("/auth/github")
+        target = urlsplit(auth.headers["location"])
+        query = parse_qs(target.query)
+        assert target.netloc == "project.supabase.co"
+        assert query["provider"] == ["github"]
+        assert query["scopes"] == ["repo"]
+        assert query["redirect_to"] == [ORIGIN + "/auth/supabase/callback"]
+        assert query["code_challenge_method"] == ["s256"]
+        assert "user-one-token" not in auth.headers["set-cookie"]
+        callback = browser.get("/auth/supabase/callback", params={"code": "provider-code"})
+        assert callback.headers["location"] == "/workspace"
+        assert callback.headers["cache-control"] == "private, no-store"
+        assert "user-one-token" not in str(callback.headers)
+        assert browser.get("/workspace").status_code == 200
+        assert browser.get("/api/workspace").json()["github"] == {"login": "octo"}
+        assert browser.get("/api/repositories").json()["items"][0]["visibility"] == "private"
+        assert browser.get("/issues/example/private-repo?state=open").json()["items"][0]["number"] == 7
+        assert exchanges == [("token", {"grant_type": "pkce"})]
+        assert "user-one-token" not in WorkspaceStore(SUPABASE_SUBJECT).connection()["token"]
+
+
+def test_github_connect_rejects_session_changes_and_different_accounts(supabase_github):
+    client, _, exchanges = supabase_github
+    other = "supabase:84524fab-10b9-4aeb-8ae8-f6fa5daf0b2a"
+    with client(SUPABASE_SUBJECT) as first, client(other) as second:
+        first.get("/auth/github?mode=connect")
+        second.cookies.set("issuepilot_google", first.cookies.get("issuepilot_google"))
+        callback = second.get("/auth/supabase/callback", params={"code": "provider-code"})
+        assert callback.headers["location"].endswith("github=failed")
+        assert not exchanges
+        second.get("/auth/github?mode=connect")
+        callback = second.get("/auth/supabase/callback", params={"code": "provider-code"})
+        assert callback.headers["location"].endswith("github=account-mismatch")
+        assert second.get("/api/workspace").json()["github"] is None
+        callback = first.get("/auth/supabase/callback", params={"code": "provider-code"})
+        assert callback.headers["location"] == "/workspace"
+        assert first.get("/api/workspace").json()["github"] == {"login": "octo"}
+
+
+def test_github_callback_handles_denial_and_missing_provider_token(supabase_github):
+    client, session, exchanges = supabase_github
+    with client(None) as browser:
+        browser.get("/auth/github")
+        denied = browser.get("/auth/supabase/callback", params={"error": "access_denied"})
+        assert denied.headers["location"] == "/signin?auth=github-failed"
+        assert not exchanges
+        assert browser.get("/workspace").headers["location"] == "/signin"
+        browser.get("/auth/github")
+        session.pop("provider_token")
+        callback = browser.get("/auth/supabase/callback", params={"code": "provider-code"})
+        assert callback.headers["location"] == "/workspace?github=token-missing"
+        assert browser.get("/api/workspace").json()["github"] is None
+
+
+def test_revoked_github_token_prompts_reconnect(supabase_github, monkeypatch):
+    client, _, _ = supabase_github
+    with client(None) as browser:
+        browser.get("/auth/github")
+        browser.get("/auth/supabase/callback", params={"code": "provider-code"})
+
+        async def revoked(github, url, params=None):
+            request = httpx.Request("GET", url)
+            raise httpx.HTTPStatusError("revoked", request=request, response=httpx.Response(401, request=request))
+
+        monkeypatch.setattr(GitHubService, "_get", revoked)
+        response = browser.get("/api/repositories")
+        assert response.status_code == 409
+        assert "Reconnect GitHub" in response.json()["detail"]
+        assert browser.get("/workspace").status_code == 200
+
+
+def test_settings_accept_existing_supabase_env_names(tmp_path):
+    dot_env = tmp_path / ".env"
+    dot_env.write_text("SUPABASE_URL=\nVITE_SUPABASE_URL=https://project.supabase.co\n"
+                       "VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_test\n")
+    resolved = Settings(_env_file=dot_env)
+    assert resolved.SUPABASE_URL == "https://project.supabase.co"
+    assert resolved.SUPABASE_PUBLISHABLE_KEY.get_secret_value() == "sb_publishable_test"
+
+
+def test_vercel_requires_durable_storage(workspace, monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    with pytest.raises(WorkspaceUnavailable):
+        database_url()
+    monkeypatch.setattr(settings, "WORKSPACE_DATABASE_URL", None)
+    with pytest.raises(WorkspaceUnavailable):
+        database_url()
+    monkeypatch.setattr(settings, "WORKSPACE_DATABASE_URL", SecretStr("postgresql://db.example.test/workspace"))
+    assert database_url() == "postgresql+psycopg://db.example.test/workspace"
+
+
+def test_copilot_status_uses_reported_state():
+    result = GitHubMCPService._extract_job_result(
+        {"job_id": "42", "pull_request_url": "https://github.com/example/private-repo/pull/17"}, "",
+    )
+    assert result["status"] is None
+    assert result["pull_request_url"].endswith("/17")
+    result = GitHubMCPService._extract_job_result(None, '{"status":"completed","conclusion":"failure"}')
+    assert result["status"] == "failed"
+
+
+def test_supabase_google_sign_in_still_starts(workspace, monkeypatch):
+    client, _ = workspace
+    monkeypatch.setattr(settings, "SUPABASE_URL", "https://project.supabase.co")
+    monkeypatch.setattr(settings, "SUPABASE_PUBLISHABLE_KEY", SecretStr("sb_publishable_test"))
+    monkeypatch.setattr(settings, "APP_BASE_URL", ORIGIN)
+
+    async def exchange(*args, **kwargs):
+        return {"user": {"id": SUPABASE_USER_ID}, "access_token": "supabase-token",
+                "provider_token": "google-provider-token", "expires_in": 3600}
+
+    monkeypatch.setattr(supabase_auth, "post", exchange)
+    with client(None) as browser:
+        assert "Continue with Google" in browser.get("/signin").text
+        assert "Continue with Google" not in browser.get("/signup").text
+        oauth = browser.get("/auth/google?mode=signin")
+        target = urlsplit(oauth.headers["location"])
+        assert target.hostname == "project.supabase.co"
+        assert parse_qs(target.query)["provider"] == ["google"]
+        assert re.search(r"issuepilot_google=", oauth.headers["set-cookie"])
+        callback = browser.get("/auth/supabase/callback", params={"code": "google-code"})
+        assert callback.headers["location"] == "/workspace"
+        assert browser.get("/api/workspace").json()["github"] is None

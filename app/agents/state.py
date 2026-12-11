@@ -1,6 +1,11 @@
 from typing import Literal, NotRequired, TypedDict
 
 from app.schemas.triage import DuplicateIssue, TriageResult
+from app.services.github_service import GitHubService
+
+
+class WorkflowContext(TypedDict):
+    github: GitHubService
 
 
 class AgentState(TypedDict):

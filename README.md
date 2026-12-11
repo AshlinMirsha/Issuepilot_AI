@@ -6,7 +6,7 @@ The idea behind this project is to reduce the time developers spend manually rev
 
 ## Features
 
-- Sign in with Google using Supabase Authentication.
+- Sign in with Google or GitHub using Supabase Authentication.
 - Fetch and analyze GitHub repository issues.
 - AI-powered issue classification and analysis.
 - Generate possible solutions for reported issues.
@@ -20,11 +20,9 @@ The idea behind this project is to reduce the time developers spend manually rev
 
 ### Frontend
 
-- React.js
-- Vite
-- JavaScript
+- HTML
 - CSS
-- Axios
+- JavaScript
 
 ### Backend
 
@@ -53,7 +51,7 @@ The idea behind this project is to reduce the time developers spend manually rev
 
 ## How It Works
 
-1. The user signs in using their Google account.
+1. The user signs in with Google, GitHub, or email.
 2. The user provides GitHub repository or issue details.
 3. The backend retrieves the relevant issue information.
 4. The AI model analyzes the issue and generates suggestions.
@@ -63,156 +61,47 @@ The idea behind this project is to reduce the time developers spend manually rev
 
 ## Getting Started
 
-### Prerequisites
+### Run locally
 
-Before running the project, make sure the following are installed:
-
-- Python 3.11 or above
-- Node.js
-- npm
-- Git
-
-You will also need:
-
-- GitHub Personal Access Token
-- NVIDIA API Key
-- Groq API Key (if using the fallback provider)
-- Supabase project
-- Google OAuth credentials
-
-## Installation
-
-### 1. Clone the Repository
-
-```bash
-git clone <repository-url>
-cd IssuePilot_AI
-```
-
-### 2. Backend Setup
-
-Navigate to the backend directory.
-
-```bash
-cd backend
-```
-
-Create a virtual environment.
+Run these commands from the repository root. FastAPI serves the existing HTML, CSS, and JavaScript under `app/static`.
 
 ```bash
 python3 -m venv .venv
-```
-
-Activate the virtual environment.
-
-Linux / macOS:
-
-```bash
 source .venv/bin/activate
-```
-
-Windows:
-
-```bash
-.venv\Scripts\activate
-```
-
-Install the required Python packages.
-
-```bash
 pip install -r requirements.txt
-```
-
-### 3. Backend Environment Variables
-
-Create a `.env` file inside the backend directory.
-
-```env
-APP_NAME=IssuePilot AI
-APP_ENV=development
-
-NVIDIA_API_KEY=your_nvidia_api_key
-NVIDIA_MODEL=your_nvidia_model
-
-GROQ_API_KEY=your_groq_api_key
-GROQ_MODEL=your_groq_model
-
-GITHUB_TOKEN=your_github_token
-GITHUB_MCP_URL=your_github_mcp_url
-```
-
-Refer to `.env.example` for the complete configuration.
-
-### 4. Run the Backend
-
-```bash
 uvicorn app.main:app --reload
 ```
 
-The backend will run at:
+Open `http://127.0.0.1:8000`. Create a root `.env` using `.env.example` as a reference. Set `APP_ENV=development` to enable the interactive API docs.
 
-```text
-http://localhost:8000
-```
+### Account and GitHub connections
 
-FastAPI Swagger documentation is available at:
+| Variables | Configuration |
+| --- | --- |
+| `SESSION_SECRET` | Stable secret, at least 32 characters. Generate one with `openssl rand -hex 32`. |
+| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `APP_BASE_URL` | App sign-in. Use the public HTTPS origin on Vercel and the exact origin you browse locally. Allow that origin followed by `/auth/supabase/callback` in Supabase Authentication. |
+| `GITHUB_TOKEN_ENCRYPTION_KEY` | Stable Fernet key generated with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. Existing connections need to reconnect if this key changes. |
+| `WORKSPACE_DATABASE_URL` | A PostgreSQL connection string on Vercel or Render. Use an application-owned database or schema with permission to create the workspace tables on first use. Local development defaults to `issuepilot-workspace.db`. |
+| `GITHUB_MCP_URL` | Optional trusted MCP server that enables the Copilot toolset and accepts the connected user's GitHub OAuth token. Copilot eligibility, repository write access, and organization policies still apply. |
+| `NVIDIA_API_KEY`, `NVIDIA_MODEL`, `GROQ_API_KEY`, `GROQ_MODEL` | AI provider settings for triage and chat. |
 
-```text
-http://localhost:8000/docs
-```
+Configure the GitHub OAuth client ID and secret in the GitHub provider settings in Supabase. GitHub's authorization callback is the Supabase URL ending in `/auth/v1/callback`. Supabase then redirects to IssuePilot's `/auth/supabase/callback`. Set the Supabase Site URL to the primary app origin, and allow the exact callback URL for each app environment.
 
-### 5. Frontend Setup
+**Continue with GitHub** signs in and authorizes the workspace in one flow. **Connect GitHub** from an existing session requires Supabase to return that same account. The app requests the `repo` scope, encrypts the GitHub provider token in the workspace database, and uses it for GitHub reads and Copilot requests. Reconnect if GitHub revokes a token. Organization approval and SSO controls still apply.
 
-Open a new terminal and navigate to the frontend directory.
+### Vercel
 
-```bash
-cd frontend
-```
+Deploy the repository root as a FastAPI project. Set the variables above in the appropriate Vercel environment and deploy again to load them. Use the registered callback origin to begin the GitHub connection. For Preview, use a stable hostname included in the Supabase redirect allowlist. Triage and Copilot submission run within the request for up to 45 seconds, so enable Fluid Compute or configure a function duration that exceeds that budget. The Tasks view can check Copilot progress independently of the submission request.
 
-Install the required dependencies.
+Run backend tests with `python -m pytest -q`.
 
-```bash
-npm install
-```
-
-### 6. Supabase Authentication Environment Variables
-
-For local development, set these in the repository root `.env`. For Vercel, set them in the project's **Production** environment and redeploy.
-
-```env
-SUPABASE_URL=your_supabase_project_url
-SUPABASE_PUBLISHABLE_KEY=your_sb_publishable_key
-APP_BASE_URL=http://localhost:8000
-SESSION_SECRET=your_session_secret_of_at_least_32_characters
-```
-
-On Vercel, use the public HTTPS site origin for `APP_BASE_URL`. Add that origin with `/auth/supabase/callback` appended to the allowed redirect URLs in Supabase Authentication. The backend reads the unprefixed variable names shown above. Generate the session secret with `openssl rand -hex 32` when setting up a new deployment.
-
-### 7. Configure Google Authentication
-
-1. Create a project in Google Cloud Console.
-2. Create OAuth 2.0 credentials for a web application.
-3. Copy the Supabase callback URL into the authorized redirect URIs.
-4. Open the Supabase Authentication settings.
-5. Enable Google as an authentication provider.
-6. Enter the Google Client ID and Client Secret.
-7. Configure the frontend URL and callback path under the
-   allowed redirect URLs.
-
-### 8. Run the Frontend
+Run the frontend smoke test in Chromium with Node.js 22 or later.
 
 ```bash
-npm run dev
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium --only-shell
+node --test tests/frontend/workspace.test.cjs
 ```
-
-Open the application in your browser.
-
-```text
-http://localhost:5173
-```
-
-Make sure both the frontend and backend servers are running
-before using the application.
 
 ## API Documentation
 

@@ -27,6 +27,7 @@
     .google-button { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 46px; padding: 10px 12px; font-size: var(--control-size); font-weight: var(--control-weight); }
     .google-button:hover { text-decoration: none; }
     .google-mark { width: 18px; height: 18px; flex: none; }
+    .github-button { margin-top: 8px; }
     .credential-form { display: grid; gap: 12px; margin-top: 16px; text-align: left; }
     .credential-form fieldset { display: grid; gap: 12px; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
     .credential-form fieldset[hidden] { display: none; }
@@ -83,6 +84,7 @@
         <!-- SIGNIN_ONLY -->
         <div class="divider">or</div>
         <a class="google-button theme-control" href="/auth/google?mode=__MODE__"><svg class="google-mark" aria-hidden="true" viewBox="0 0 48 48"><path fill="#4285f4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.6c3.9-3.6 6.1-8.8 6.1-15z"/><path fill="#34a853" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.6-5.1c-1.8 1.2-4.2 1.9-6.9 1.9-5.3 0-9.8-3.6-11.4-8.4H5.8v5.3A20.4 20.4 0 0 0 24 44z"/><path fill="#fbbc05" d="M12.6 27.5a12 12 0 0 1 0-7.7v-5.3H5.8a20.3 20.3 0 0 0 0 18.3z"/><path fill="#ea4335" d="M24 11.4c3 0 5.6 1 7.7 3l5.8-5.8A19.4 19.4 0 0 0 24 3.3 20.4 20.4 0 0 0 5.8 14.5l6.8 5.3c1.6-4.8 6.1-8.4 11.4-8.4z"/></svg> Continue with Google</a>
+        <a class="google-button github-button theme-control" href="/auth/github">Continue with GitHub</a>
         <!-- SIGNIN_ONLY -->
         <p class="switch">__SWITCH_PROMPT__ <a href="__SWITCH_URL__">__SWITCH_LABEL__</a></p>
       </section>

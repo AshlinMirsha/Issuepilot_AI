@@ -5,6 +5,7 @@ httpx
 pydantic
 pydantic-settings
 PyJWT>=2.10,<3
+cryptography>=44
 openai
 langgraph
 mcp>=1.30,<2

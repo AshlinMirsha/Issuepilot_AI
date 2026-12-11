@@ -19,14 +19,14 @@ def validate_repository(owner: str, repo: str) -> None:
 
 
 class GitHubService:
-    def __init__(self, *, use_service_token: bool = False) -> None:
+    def __init__(self, *, token: str | None = None) -> None:
         self.timeout = httpx.Timeout(settings.REQUEST_TIMEOUT)
-        self.use_service_token = use_service_token
+        self.token = token
 
     def _headers(self) -> dict[str, str]:
         headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
-        if self.use_service_token and settings.GITHUB_TOKEN:
-            headers["Authorization"] = f"Bearer {settings.GITHUB_TOKEN.get_secret_value()}"
+        if self.token:
+            headers["Authorization"] = f"Bearer {self.token}"
         return headers
 
     async def _get(self, url: str, params: dict | None = None) -> httpx.Response:
@@ -57,6 +57,52 @@ class GitHubService:
             response.raise_for_status()
             return response
         raise RuntimeError("GitHub request failed")
+
+    async def user(self) -> tuple[dict, set[str] | None]:
+        response = await self._get(f"{API_ROOT}/user")
+        scopes = response.headers.get("X-OAuth-Scopes")
+        return response.json(), {scope.strip() for scope in scopes.split(",")} if scopes is not None else None
+
+    async def repositories(self, page: int) -> tuple[list[dict], bool]:
+        response = await self._get(f"{API_ROOT}/user/repos", {
+            "page": page, "per_page": 100, "affiliation": "owner,collaborator,organization_member",
+            "sort": "full_name", "direction": "asc",
+        })
+        return response.json(), "next" in response.links
+
+    async def repository(self, owner: str, repo: str) -> dict:
+        validate_repository(owner, repo)
+        return (await self._get(f"{API_ROOT}/repos/{owner}/{repo}")).json()
+
+    async def issue_page(self, owner: str, repo: str, *, page: int, state: str,
+                         query: str = "") -> tuple[list[dict], bool]:
+        validate_repository(owner, repo)
+        params = {"page": page, "per_page": 50, "sort": "created", "direction": "desc"}
+        repo_url = f"{API_ROOT}/repos/{owner}/{repo}"
+        if re.fullmatch(r"#?[1-9][0-9]{0,9}", query):
+            try:
+                issue = await self.get_issue(owner, repo, int(query.lstrip("#")))
+            except ValueError:  # GitHub uses the same resource path for pull requests.
+                return [], False
+            except httpx.HTTPStatusError as exc:
+                if exc.response.status_code == 404:
+                    return [], False
+                raise
+            return ([issue] if state in {"all", issue.get("state")} else []), False
+        if query:
+            words = query.replace('"', ' ').replace('\\', ' ').split()
+            if not words:
+                return [], False
+            terms = f'repo:{owner}/{repo} is:issue "{" ".join(words)}" in:title,body'
+            if state != "all":
+                terms += f" is:{state}"
+            response = await self._get(f"{API_ROOT}/search/issues", {**params, "q": terms})
+            items = [item for item in response.json()["items"]
+                     if item.get("repository_url", "").casefold() == repo_url.casefold()]
+        else:
+            response = await self._get(f"{repo_url}/issues", {**params, "state": state})
+            items = response.json()
+        return [item for item in items if "pull_request" not in item], "next" in response.links
 
     async def get_issue(self, owner: str, repo: str, issue_number: int) -> dict:
         validate_repository(owner, repo)

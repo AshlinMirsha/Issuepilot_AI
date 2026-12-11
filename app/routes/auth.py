@@ -1,4 +1,4 @@
-"""Google authorization code flow and signed application sessions."""
+"""OAuth authorization code flows and signed application sessions."""
 import base64
 import hashlib
 import re
@@ -19,6 +19,8 @@ from starlette.concurrency import run_in_threadpool
 from app.config import settings
 from app.database import account_database_url, add_account, find_account
 from app.services import supabase_auth
+from app.services.github_service import GitHubService
+from app.workspace_store import WorkspaceStore, WorkspaceUnavailable, github_token_cipher
 
 router = APIRouter(prefix="/auth", include_in_schema=False)
 SESSION_COOKIE = "issuepilot_session"
@@ -117,8 +119,9 @@ def new_pkce() -> tuple[str, str]:
 
 
 def set_supabase_flow(request: Request, response: RedirectResponse, verifier: str,
-                      account_path: str, lifetime: int = FLOW_SECONDS) -> None:
-    token = encode_cookie(FLOW_COOKIE, "supabase", lifetime, verifier=verifier, account_path=account_path)
+                      account_path: str, lifetime: int = FLOW_SECONDS, **claims: str) -> None:
+    token = encode_cookie(FLOW_COOKIE, "supabase", lifetime, verifier=verifier,
+                          account_path=account_path, **claims)
     response.set_cookie(FLOW_COOKIE, token, max_age=lifetime, **cookie_options(request))
 
 
@@ -254,6 +257,34 @@ async def password_account(request: Request):
     return response
 
 
+def start_supabase_oauth(request: Request, config: supabase_auth.SupabaseConfig,
+                         provider: str, account_path: str, subject: str = ""):
+    verifier, challenge = new_pkce()
+    params = {"provider": provider, "redirect_to": config.callback_url,
+              "code_challenge": challenge, "code_challenge_method": "s256"}
+    if provider == "github":
+        params["scopes"] = "repo"
+    response = redirect(f"{config.auth_url}/authorize?{urlencode(params)}")
+    set_supabase_flow(request, response, verifier, account_path, provider=provider, linking_subject=subject)
+    return response
+
+
+@router.get("/github")
+def start_github_login(request: Request, mode: str = "signin"):
+    subject = current_subject(request)
+    if mode == "connect" and not subject:
+        return redirect("/signin")
+    config = supabase_auth.config()
+    page = "/workspace/repositories?github=" if subject else "/signin?auth=github-"
+    if not config or len(signing_key()) < 32:
+        return redirect(page + "unavailable")
+    if urlsplit(config.callback_url).netloc.casefold() != request.url.netloc.casefold():
+        return redirect(page + "wrong-origin")
+    if subject and not github_token_cipher():
+        return redirect(page + "storage-unavailable")
+    return start_supabase_oauth(request, config, "github", "/signin", subject or "")
+
+
 @router.get("/google")
 def start_google_login(request: Request, mode: str = "signin"):
     account_path = "/signup" if mode == "signup" else "/signin"
@@ -261,12 +292,7 @@ def start_google_login(request: Request, mode: str = "signin"):
         config = supabase_auth.config()
         if not config or len(signing_key()) < 32:
             return redirect(f"{account_path}?auth=unavailable")
-        verifier, challenge = new_pkce()
-        params = urlencode({"provider": "google", "redirect_to": config.callback_url,
-                            "code_challenge": challenge, "code_challenge_method": "s256"})
-        response = redirect(f"{config.auth_url}/authorize?{params}")
-        set_supabase_flow(request, response, verifier, account_path)
-        return response
+        return start_supabase_oauth(request, config, "google", account_path)
     if not auth_enabled():
         return redirect(f"{account_path}?auth=unavailable")
     state = secrets.token_urlsafe(32)
@@ -322,6 +348,34 @@ async def google_callback(request: Request, code: str = "", state: str = ""):
     return response
 
 
+async def save_github_connection(subject: str, data: dict) -> str | None:
+    provider_token = data.get("provider_token")
+    if not isinstance(provider_token, str) or not provider_token:
+        return "token-missing"
+    cipher = github_token_cipher()
+    if not cipher:
+        return "storage-unavailable"
+    try:
+        profile, scopes = await GitHubService(token=provider_token).user()
+        github_id, login = profile["id"], profile["login"]
+        if type(github_id) is not int or not isinstance(login, str) or not login or len(login) > 100:
+            return "token-invalid"
+        identities = data["user"].get("identities") or []
+        github_ids = {str(item["identity_data"]["sub"]) for item in identities
+                      if item.get("provider") == "github" and (item.get("identity_data") or {}).get("sub")}
+        if github_ids and str(github_id) not in github_ids:
+            return "token-invalid"
+    except (httpx.HTTPError, KeyError, ValueError, TypeError, AttributeError):
+        return "token-invalid"
+    try:
+        store = await run_in_threadpool(WorkspaceStore, subject)
+        encrypted = cipher.encrypt(provider_token.encode()).decode("ascii")
+        await run_in_threadpool(store.connect, github_id, login, encrypted)
+    except (WorkspaceUnavailable, SQLAlchemyError, OSError):
+        return "storage-unavailable"
+    return "limited-scope" if scopes is not None and "repo" not in scopes else None
+
+
 @router.get("/supabase/callback")
 async def supabase_callback(request: Request, code: str = ""):
     config = supabase_auth.config()
@@ -331,8 +385,14 @@ async def supabase_callback(request: Request, code: str = ""):
     if code and flow.get("sub") != "supabase":
         return redirect("/signin?auth=confirmation-signin")
     page = "/signup" if flow.get("account_path") == "/signup" else "/signin"
-    response = redirect(f"{page}?auth=failed")
+    github = flow.get("provider") == "github"
+    linking_subject = flow.get("linking_subject") if github else ""
+    subject = current_subject(request) if github else None
+    response = redirect("/workspace/repositories?github=failed" if linking_subject and subject else
+                        f"{page}?auth={'github-failed' if github else 'failed'}")
     response.delete_cookie(FLOW_COOKIE, **cookie_options(request))
+    if linking_subject and linking_subject != subject:
+        return response
     verifier = flow.get("verifier")
     if code and len(code) <= 2048 and verifier and flow.get("sub") == "supabase":
         try:
@@ -340,7 +400,20 @@ async def supabase_callback(request: Request, code: str = ""):
                                             grant_type="pkce")
         except supabase_auth.SupabaseAuthError:
             return response
-        supabase_session(request, response, config, data)
+        if github:
+            identity = supabase_auth.session_identity(data)
+            if not identity:
+                return response
+            github_subject = f"supabase:{identity[0]}"
+            if subject and github_subject != subject:
+                response.headers["location"] = "/workspace/repositories?github=account-mismatch"
+                return response
+            warning = await save_github_connection(github_subject, data)
+            supabase_session(request, response, config, data)
+            if warning:
+                response.headers["location"] = f"/workspace?github={warning}"
+        else:
+            supabase_session(request, response, config, data)
     return response
 
 
@@ -348,4 +421,5 @@ async def supabase_callback(request: Request, code: str = ""):
 def logout(request: Request, _: str = Depends(require_session)):
     response = redirect("/")
     response.delete_cookie(SESSION_COOKIE, **cookie_options(request))
+    response.delete_cookie(FLOW_COOKIE, **cookie_options(request))
     return response

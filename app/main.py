@@ -1,8 +1,10 @@
 from hashlib import sha256
 from pathlib import Path
+from typing import Literal
 
 from fastapi import Depends, FastAPI, Request
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import settings
 from app.routes.auth import (
@@ -11,6 +13,8 @@ from app.routes.auth import (
 )
 from app.routes.chat import router as chat_router
 from app.routes.issues import router as issues_router
+from app.routes.workspace import router as workspace_router
+from app.workspace_store import WorkspaceUnavailable
 
 app = FastAPI(
     title=settings.APP_NAME,
@@ -25,8 +29,24 @@ app = FastAPI(
 app.include_router(auth_router)
 app.include_router(issues_router, dependencies=[Depends(require_session)])
 app.include_router(chat_router, dependencies=[Depends(require_session)])
+app.include_router(workspace_router)
 
 STATIC_DIR = Path(__file__).parent / "static"
+
+
+@app.exception_handler(WorkspaceUnavailable)
+@app.exception_handler(SQLAlchemyError)
+def workspace_storage_error(request: Request, error: Exception):
+    detail = str(error) if isinstance(error, WorkspaceUnavailable) else "Workspace storage is unavailable. Try again."
+    return JSONResponse({"detail": detail}, status_code=503)
+
+
+@app.middleware("http")
+async def private_account_data(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith(("/api/", "/issues/", "/auth/")):
+        response.headers["Cache-Control"] = "private, no-store"
+    return response
 
 
 @app.get("/assets/theme.css", include_in_schema=False)
@@ -40,6 +60,12 @@ def inter_font():
                         headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
 
+@app.get("/assets/workspace.js", include_in_schema=False)
+def workspace_script():
+    return FileResponse(STATIC_DIR / "workspace.js", media_type="text/javascript",
+                        headers={"Cache-Control": "no-cache"})
+
+
 @app.get("/")
 def home():
     return FileResponse(
@@ -49,7 +75,8 @@ def home():
 
 
 @app.get("/workspace", include_in_schema=False)
-def workspace(request: Request):
+@app.get("/workspace/{view}", include_in_schema=False)
+def workspace(request: Request, view: Literal["issues", "repositories", "tasks", "activity", "agents", "settings"] | None = None):
     subject = current_subject(request)
     if not subject:
         return redirect("/signin")
@@ -71,6 +98,9 @@ def account_page(request: Request):
     message = {
         "failed": "Google sign-in was not completed. Please try again.",
         "unavailable": "Google sign-in is not configured for this deployment.",
+        "github-failed": "GitHub sign-in was not completed. Try Continue with GitHub again.",
+        "github-unavailable": "GitHub sign-in is unavailable. Check the Supabase settings for this deployment.",
+        "github-wrong-origin": "Open IssuePilot on the address registered for its Supabase callback and try again.",
         "password-unavailable": "Email and password access is not available right now.",
         "invalid-form": "Check the form and try again. New passwords need at least 15 characters.",
         "password-mismatch": "Your passwords do not match.",
@@ -87,7 +117,7 @@ def account_page(request: Request):
     html = before_google + ("" if signup else google_section) + after_google
     html = (
         html.replace("__TITLE__", "Create your account" if signup else "Sign in to IssuePilot AI")
-        .replace("__DESCRIPTION__", "Create an account to open your workspace." if signup else "Use your email or Google account to open your workspace.")
+        .replace("__DESCRIPTION__", "Create an account to open your workspace." if signup else "Sign in with email, Google, or GitHub to open your workspace.")
         .replace("__MODE__", "signup" if signup else "signin")
         .replace("__SIGNIN_NAV__", '' if signup else 'class="theme-selection" aria-current="page"')
         .replace("__SIGNUP_NAV__", 'class="theme-selection" aria-current="page"' if signup else '')

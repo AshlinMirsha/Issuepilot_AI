@@ -83,21 +83,22 @@
         <button class="nav-item" type="button" data-nav="tasks"><span class="nav-icon">✓</span>Tasks</button>
         <button class="nav-item" type="button" data-nav="agents"><span class="nav-icon">✦</span>Agents</button>
         <button class="nav-item" type="button" data-nav="repos"><span class="nav-icon">◇</span>Repositories</button>
-        <button class="nav-item" type="button" data-nav="tasks"><span class="nav-icon">⌁</span>Activity</button>
+        <button class="nav-item" type="button" data-nav="activity"><span class="nav-icon">⌁</span>Activity</button>
         <button class="nav-item" type="button" data-nav="settings"><span class="nav-icon">⚙</span>Settings</button>
       </nav>
       <div class="side-label">Recent conversations</div>
       <div class="recent-list" id="recentList"><div class="empty-recents">Your conversations will appear here.</div></div>
-      <div class="side-bottom"><strong>GitHub</strong><span>Configured · connects when needed</span><div class="online"><span class="dot"></span> Agent ready</div></div>
+      <div class="side-bottom"><strong>GitHub</strong><span id="githubSidebarStatus">Checking connection…</span><button class="module-control" type="button" id="githubSidebarButton">Manage GitHub</button></div>
     </aside>
     <main class="main">
       <header class="topbar">
-        <div class="repo-pill"><span class="repo-symbol">◉</span><strong id="repoPillText">Choose a repository</strong><span>⌄</span></div>
-        <div class="branch-pill"><span>⑂</span><span>Default branch</span><span>⌄</span></div>
+        <button type="button" class="repo-pill" id="repositoryPicker"><span class="repo-symbol" aria-hidden="true">◉</span><strong id="repoPillText">Choose a repository</strong><span aria-hidden="true">⌄</span></button>
+        <div class="branch-pill"><span aria-hidden="true">⑂</span><span id="branchName">Default branch</span></div>
         <input class="search-pill" id="conversationSearch" type="search" aria-label="Search conversations" placeholder="⌕  Search conversations…">
         <form action="/auth/logout" method="post"><button class="sign-out" type="submit">Sign out</button></form>
       </header>
-      <div class="workspace">
+      <div class="workspace-oauth-status" id="workspaceOauthStatus" hidden></div>
+      <div class="workspace" id="homeWorkspace">
       <section class="chat-wrap" id="chatWrap">
         <div class="chat" id="chat">
           <div class="welcome" id="welcome"><div class="welcome-icon"><div class="brand-mark" style="width:64px;height:64px;border-radius:21px;font-size:34px">✦</div></div><div class="caps">ISSUEPILOT AI</div><h1>IssuePilot <span style="color:var(--blue)">AI</span></h1><p>Your agent for GitHub issue triage, analysis, and maintainer replies.</p></div>
@@ -118,16 +119,20 @@
             </form>
             <div class="disclaimer">IssuePilot works with GitHub. Review suggested changes before merging a pull request.</div>
           </div>
-          <section class="dashboard-tasks" aria-label="Recent conversations"><div class="dashboard-task-heading">Recent tasks <span>Saved in this browser</span></div><div class="task-list" id="taskList"><div class="task-empty">Your recent conversations and issue tasks will show here.</div></div></section>
+          <section class="dashboard-tasks" aria-label="Recent tasks"><div class="dashboard-task-heading">Recent tasks</div><div class="task-list" id="taskList"><div class="task-empty">Loading tasks…</div></div></section>
         </div>
       </section>
       <aside class="context-rail" aria-label="Repository and agent context">
-        <section class="rail-card"><div class="rail-title"><span>◉</span>Repository context</div><div class="repo-name" id="repoContextName">No repository selected</div><div class="context-row"><span>Current issue</span><strong id="issueContext">—</strong></div><div class="context-row"><span>Pull requests</span><strong>Read-only</strong></div></section>
+        <section class="rail-card"><div class="rail-title"><span>◉</span>Repository context</div><div class="repo-name" id="repoContextName">No repository selected</div><div class="context-row"><span>Current issue</span><strong id="issueContext">—</strong></div><div class="context-row"><span>Fix requests</span><strong>Require confirmation</strong></div></section>
         <section class="rail-card"><div class="rail-title">Agent status</div><div class="agent-ready"><i class="dot"></i><span>Ready · connected on demand</span></div></section>
         <section class="rail-card"><div class="rail-title">Quick actions</div><div class="quick-grid"><button class="quick-action" data-quick="new"><span class="qa-icon">＋</span>New task</button><button class="quick-action" data-quick="summarize"><span class="qa-icon">▤</span>Summarize</button><button class="quick-action" data-quick="agent"><span class="qa-icon">↗</span>Run agent</button></div></section>
         <section class="rail-card"><div class="rail-title">Review step</div><div class="usage-row"><span>Review the suggested labels and reply</span></div></section>
       </aside>
       </div>
+      <section class="workspace-module" id="workspaceModule" aria-labelledby="moduleTitle" hidden>
+        <div class="module-heading"><h1 id="moduleTitle" tabindex="-1"></h1><div class="module-actions" id="moduleActions"></div></div>
+        <div id="moduleBody"></div>
+      </section>
     </main>
   </div>
   <script>
@@ -170,19 +175,21 @@
       filtered.forEach(thread=>{
         const button=document.createElement('button');button.className=`recent-item${thread.id===activeThreadId?' active':''}`;button.type='button';button.textContent=thread.title||'New chat';button.title=thread.title||'New chat';button.addEventListener('click',()=>openThread(thread.id));recentList.appendChild(button);
       });
-      taskList.replaceChildren();
-      const recentTasks=filtered.slice(0,4);
-      if(!recentTasks.length){const empty=document.createElement('div');empty.className='task-empty';empty.textContent='Your recent conversations and issue tasks will show here.';taskList.appendChild(empty);}
-      recentTasks.forEach(thread=>{const row=document.createElement('button');row.type='button';row.className='task-row';const title=thread.title||'New conversation';const kind=/\bfix|pull request\b/i.test(title)?'Fix':/\btriage|issue\b/i.test(title)?'Triage':'Chat';row.innerHTML=`<span class="task-status">✦</span><span class="task-name" title="${escapeHtml(title)}">${escapeHtml(title)}</span><span class="task-kind">${kind}</span><span class="task-time">${relativeTime(thread.updatedAt)}</span>`;row.addEventListener('click',()=>openThread(thread.id));taskList.appendChild(row);});
     }
-    function relativeTime(timestamp){const minutes=Math.max(0,Math.floor((Date.now()-(timestamp||Date.now()))/60000));if(minutes<1)return'now';if(minutes<60)return`${minutes}m`;const hours=Math.floor(minutes/60);if(hours<24)return`${hours}h`;return`${Math.floor(hours/24)}d`;}
+    function sameRepository(a, b){
+      return Boolean(a && b && a.owner.toLowerCase() === b.owner.toLowerCase() && a.repo.toLowerCase() === b.repo.toLowerCase());
+    }
     function setRepository(repo){
-      if(!repo)return;selectedRepository={owner:repo.owner,repo:repo.repo};
-      const name=`${repo.owner}/${repo.repo}`;repoPillText.textContent=name;repoContextName.textContent=name;
-      if(activeIssue&&activeIssue.owner===repo.owner&&activeIssue.repo===repo.repo)issueContext.textContent=`#${activeIssue.issue_number}`;
-      const thread=threads.find(item=>item.id===activeThreadId);if(thread){thread.selectedRepository=selectedRepository;persist();}
+      selectedRepository=repo;
+      const name=repo?.full_name || 'Choose a repository';
+      repoPillText.textContent=name;
+      repoContextName.textContent=repo?.full_name || 'No repository selected';
+      document.getElementById('branchName').textContent=repo?.default_branch || 'Default branch';
+      updateIssueContext();
     }
-    function restoreRepository(repo){if(repo)setRepository(repo);else{selectedRepository=null;repoPillText.textContent='Choose a repository';repoContextName.textContent='No repository selected';issueContext.textContent='—';}}
+    function updateIssueContext(){
+      issueContext.textContent=sameRepository(activeIssue,selectedRepository)?`#${activeIssue.issue_number}`:'—';
+    }
     function saveActive(){
       const thread=threads.find(item=>item.id===activeThreadId);if(!thread)return;
       thread.context=conversation;thread.pendingRepository=pendingRepository;thread.updatedAt=Date.now();
@@ -192,7 +199,7 @@
       if(busy)return;
       const thread=threads.find(item=>item.id===id);if(!thread)return;
       activeThreadId=id;conversation=thread.context||[];pendingRepository=thread.pendingRepository||null;activeIssue=thread.activeIssue||null;
-      restoreRepository(thread.selectedRepository||(activeIssue?{owner:activeIssue.owner,repo:activeIssue.repo}:null));if(activeIssue)issueContext.textContent=`#${activeIssue.issue_number}`;
+      updateIssueContext();
       list.replaceChildren();
       for(const item of thread.items)addMessage(item.content,item.role,false,false);
       document.body.classList.toggle('chatting',thread.items.length>0);
@@ -200,7 +207,7 @@
       persist();renderRecents();scrollBottom();input.focus();
     }
     function startNewChat(){
-      activeThreadId=null;conversation=[];pendingRepository=null;activeIssue=null;restoreRepository(null);list.replaceChildren();document.body.classList.remove('chatting');welcome.style.display='block';suggestions.style.display='flex';input.value='';input.style.height='auto';persist();renderRecents();input.focus();
+      activeThreadId=null;conversation=[];pendingRepository=null;activeIssue=null;updateIssueContext();list.replaceChildren();document.body.classList.remove('chatting');welcome.style.display='block';suggestions.style.display='flex';input.value='';input.style.height='auto';persist();renderRecents();input.focus();
     }
 
     function escapeHtml(value) {
@@ -239,7 +246,7 @@
     function triageCard(data, href){
       const tags=[`<span class="tag">${escapeHtml(data.classification)}</span>`,`<span class="tag pri">${escapeHtml(data.priority)} priority</span>`,...(data.suggested_labels||[]).map(label=>`<span class="tag">${escapeHtml(label)}</span>`)].join('');
       const duplicates=(data.potential_duplicates||[]).map(item=>`<li><a href="${escapeHtml(item.url)}" target="_blank" rel="noopener">#${escapeHtml(item.number)} · ${escapeHtml(item.title)}</a> (${Math.round(item.similarity*100)}% similar)</li>`).join('');
-      return `<div class="result-card"><div class="result-top"><b>Issue #${escapeHtml(data.issue_number||'')} · ${escapeHtml(data.issue_title||'Issue analysis')}</b><span class="pill ${data.manual_review_required?'review':''}">${data.manual_review_required?'Needs human review':'Triage complete'}</span></div><div class="summary">${escapeHtml(data.summary)}</div><div class="tags">${tags}</div><div class="detail-label">Suggested maintainer reply</div><div class="reply">${escapeHtml(data.maintainer_response)}</div><div class="detail-label">Possible duplicates</div>${duplicates?`<ul class="dup">${duplicates}</ul>`:'<div class="summary">No likely duplicates found.</div>'}${data.prompt_injection_warning?'<div class="warning">This issue includes text that may attempt to manipulate the agent. Review the result carefully.</div>':''}<div class="result-actions"><a href="${escapeHtml(href)}" target="_blank" rel="noopener">Open issue on GitHub ↗</a></div></div>`;
+      return `<div class="result-card"><div class="result-top"><b>Issue #${escapeHtml(data.issue_number||'')} · ${escapeHtml(data.issue_title||'Issue analysis')}</b><span class="pill ${data.manual_review_required?'review':''}">${data.manual_review_required?'Needs human review':'Triage complete'}</span></div><div class="summary">${escapeHtml(data.summary)}</div><div class="tags">${tags}</div><div class="detail-label">Suggested maintainer reply</div><div class="reply">${escapeHtml(data.maintainer_response)}</div><div class="detail-label">Possible duplicates</div>${duplicates?`<ul class="dup">${duplicates}</ul>`:`<div class="summary">${data.duplicate_detection_status==='unavailable'?'Duplicate detection was unavailable.':'No likely duplicates found.'}</div>`}${data.prompt_injection_warning?'<div class="warning">This issue includes text that may attempt to manipulate the agent. Review the result carefully.</div>':''}<div class="result-actions"><a href="${escapeHtml(href)}" target="_blank" rel="noopener">Open issue on GitHub ↗</a></div></div>`;
     }
     async function findLatestIssue(repo){
       setBusy(true);
@@ -247,13 +254,13 @@
       try{
         const response=await fetch(`/issues/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}/latest-open`);
         const data=await response.json();if(!response.ok)throw new Error(data.detail||`Request failed (${response.status})`);
-        activeIssue={owner:repo.owner,repo:repo.repo,issue_number:data.issue_number,title:data.title};issueContext.textContent=`#${data.issue_number}`;setRepository(repo);
+        activeIssue={owner:repo.owner,repo:repo.repo,issue_number:data.issue_number,title:data.title};updateIssueContext();
         typing.remove();addMessage(`I found the latest open issue, #${data.issue_number}: ${data.title}. I’ll review it now.`);
       }catch(error){
         typing.remove();
         const message=error.message==='No open issues found in this repository'
           ? 'I couldn’t find an open issue in that repository. I can only triage or fix an issue that already exists.'
-          : `${error.message}. Check that the repository is accessible to the configured GitHub token.`;
+          : `${error.message}. Check the repository and connect GitHub for private access.`;
         addMessage(message);setBusy(false);return;
       }
       setBusy(false);
@@ -265,11 +272,10 @@
       const typing=addMessage(issue?'<span class="typing"><i></i><i></i><i></i></span> Reviewing the issue…':'<span class="typing"><i></i><i></i><i></i></span> Finding the latest open issue…','assistant',true,false);
       try{
         const endpoint=issue?`/issues/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}/${issue}/triage`:`/issues/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}/triage-latest`;
-        const response=await fetch(endpoint,{method:'POST'});
-        const data=await response.json(); if(!response.ok)throw new Error(data.detail||`Request failed (${response.status})`);
+        const data=await workspaceFetch(endpoint,{method:'POST'});
         const issueNumber=data.issue_number||issue;
         activeIssue={owner:repo.owner,repo:repo.repo,issue_number:Number(issueNumber),title:data.issue_title||''};
-        issueContext.textContent=`#${issueNumber}`;setRepository(repo);
+        updateIssueContext();
         const href=`https://github.com/${repo.owner}/${repo.repo}/issues/${issueNumber}`;
         typing.remove(); addMessage(issue? 'I’ve finished reviewing the issue. Here’s what I found:' : `I found the latest open issue, #${issueNumber}${data.issue_title?` — ${data.issue_title}`:''}. Here’s my review:`);
         addMessage(triageCard(data,href),'assistant',true,true);
@@ -280,10 +286,10 @@
           : error.message==='Issue was found, but AI analysis failed'
           ? 'I found the issue, but the AI service couldn’t finish the analysis. Check that the configured NVIDIA key and model are active, or that the Groq fallback key and model are valid and available.'
           : error.message==='GitHub issue not found'
-          ? 'GitHub couldn’t find that issue. Check that the issue number exists in this repository. If the repository is private, confirm the configured GitHub token has access.'
-          : `${error.message}. Check the issue URL and confirm the app’s GitHub and AI provider credentials are configured.`;
+          ? 'GitHub couldn’t find that issue. Check that the issue number exists in this repository. If the repository is private, confirm your connected GitHub account has access.'
+          : `${error.message}. Check the issue URL and try again.`;
         addMessage(detail);
-      }finally{setBusy(false);}
+      }finally{setBusy(false);refreshRecentTasks();}
     }
     function isExplicitFixRequest(text){
       const value=text.trim().toLowerCase();
@@ -310,14 +316,26 @@
       addMessage(clean,'user');
       const parsed=parseGithubUrl(clean);
       if(parsed){
-        setRepository(parsed);issueContext.textContent='—';
         activeIssue=null;
+        updateIssueContext();
+        if(githubConnection && !sameRepository(selectedRepository,parsed)){
+          try{await saveRepository(parsed);}
+          catch(error){addMessage(error.message);return;}
+        }
+        if(isExplicitFixRequest(clean) && parsed.issue){
+          openFixDialog(parsed,Number(parsed.issue),clean);
+          return;
+        }
         if(parsed.issue){pendingRepository=null;await runTriage(parsed,parsed.issue);return;}
         pendingRepository=null;
         addMessage(`I found <strong>${escapeHtml(parsed.owner)}/${escapeHtml(parsed.repo)}</strong>. I’ll look for the most recently updated open issue and review it.`,'assistant',true);
         await findLatestIssue(parsed);return;
       }
-      if(isExplicitFixRequest(clean)){addMessage('GitHub fix actions are disabled. I can help you review a public issue and suggest next steps.');return;}
+      if(isExplicitFixRequest(clean)){
+        if(activeIssue && sameRepository(activeIssue,selectedRepository))openFixDialog(activeIssue,activeIssue.issue_number,clean);
+        else navigateWorkspace('issues');
+        return;
+      }
       if(pendingRepository&&/^#?\s*[1-9][0-9]*$/.test(clean)){
         const issue=clean.replace(/^#?\s*/, '');const repo=pendingRepository;pendingRepository=null;await runTriage(repo,issue);return;
       }
@@ -332,35 +350,19 @@
     input.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();document.getElementById('chatForm').requestSubmit();}});
     input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,120)+'px';});
     document.querySelectorAll('.suggestion').forEach(button=>button.addEventListener('click',()=>handle(button.dataset.prompt)));
-    list.addEventListener('click',event=>{
-    });
-    document.getElementById('newChat').addEventListener('click',startNewChat);
-    document.querySelectorAll('[data-nav]').forEach(button=>button.addEventListener('click',()=>{
-      const destination=button.dataset.nav;
-      if(destination==='home'){startNewChat();return;}
-      if(destination==='issues'){preparePrompt(selectedRepository?`https://github.com/${selectedRepository.owner}/${selectedRepository.repo}`:'Paste a GitHub repository or issue link to open Issues.');return;}
-      if(destination==='tasks')taskList.scrollIntoView({behavior:'smooth',block:'center'});
-      if(destination==='agents')document.querySelector('.agent-ready').scrollIntoView({behavior:'smooth',block:'center'});
-      if(destination==='repos')preparePrompt('Paste the GitHub repository link you want to use.');
-      if(destination==='settings')document.querySelector('.side-bottom').scrollIntoView({behavior:'smooth',block:'center'});
-    }));
+    document.getElementById('newChat').addEventListener('click',()=>{if(!busy){navigateWorkspace('home');startNewChat();}});
+    recentList.addEventListener('click',event=>{if(!busy && event.target.closest('.recent-item'))navigateWorkspace('home');});
     conversationSearch.addEventListener('input',renderRecents);
-    function preparePrompt(text){input.value=text;input.focus();input.dispatchEvent(new Event('input'));}
-    document.querySelectorAll('[data-action]').forEach(button=>button.addEventListener('click',()=>{
-      const task=button.dataset.action;
-      if(task==='triage')preparePrompt('Paste a GitHub repository or issue link to start triage.');
-      if(task==='analyze')preparePrompt('Explain the latest open issue in the GitHub repository I share.');
-      if(task==='review')preparePrompt(activeIssue?`Review the suggested triage for issue #${activeIssue.issue_number}.`:'Paste a GitHub issue link and I’ll review it.');
-    }));
+    document.querySelectorAll('[data-action]').forEach(button=>button.addEventListener('click',()=>navigateWorkspace(button.dataset.action==='review'?'tasks':'issues')));
     document.querySelectorAll('[data-quick]').forEach(button=>button.addEventListener('click',()=>{
-      const action=button.dataset.quick;
-      if(action==='new'){startNewChat();return;}
-      if(action==='summarize')preparePrompt(activeIssue?`Summarize GitHub issue #${activeIssue.issue_number}.`:'Paste a GitHub issue link to summarize it.');
-      if(action==='agent')preparePrompt('Paste the GitHub repository link you want me to work on.');
+      if(button.dataset.quick==='agent')navigateWorkspace('agents');
+      else if(button.dataset.quick==='summarize' && activeIssue && sameRepository(activeIssue,selectedRepository) && !busy)runTriage(activeIssue,activeIssue.issue_number);
+      else navigateWorkspace('issues');
     }));
     renderRecents();
     const savedActive=localStorage.getItem(ACTIVE_KEY);
     if(savedActive&&threads.some(thread=>thread.id===savedActive))openThread(savedActive);
   </script>
+  <script src="/assets/workspace.js"></script>
 </body>
 </html>

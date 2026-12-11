@@ -2,6 +2,7 @@
 import json
 import logging
 import re
+from urllib.parse import urlsplit
 
 from mcp import ClientSession
 from mcp.client.streamable_http import streamablehttp_client
@@ -17,21 +18,35 @@ class GitHubMCPError(RuntimeError):
 
 
 class GitHubMCPService:
+    def __init__(self, *, token: str | None):
+        self.token = token
+
     def _configuration(self) -> tuple[str, dict[str, str]]:
         if not settings.GITHUB_MCP_URL:
             raise GitHubMCPError("GitHub MCP is not configured")
-        headers = {}
-        if settings.GITHUB_TOKEN:
-            headers["Authorization"] = f"Bearer {settings.GITHUB_TOKEN.get_secret_value()}"
-        return settings.GITHUB_MCP_URL.get_secret_value(), headers
+        url = settings.GITHUB_MCP_URL.get_secret_value()
+        try:
+            endpoint = urlsplit(url)
+        except ValueError:
+            raise GitHubMCPError("GitHub MCP is not configured correctly") from None
+        loopback = endpoint.scheme == "http" and endpoint.hostname in {"localhost", "127.0.0.1", "::1"}
+        if not endpoint.hostname or endpoint.username is not None or (endpoint.scheme != "https" and not loopback):
+            raise GitHubMCPError("GitHub MCP is not configured correctly")
+        if not self.token:
+            raise GitHubMCPError("A connected GitHub account is required")
+        return url, {"Authorization": f"Bearer {self.token}"}
 
-    async def _call(self, tool_name: str, arguments: dict) -> tuple[object, str]:
+    async def _call(self, tool_name: str, arguments: dict, *, job_reference: str | None = None) -> tuple[object, str]:
         url, headers = self._configuration()
         try:
             async with streamablehttp_client(url, headers=headers or None) as (read_stream, write_stream, _):
                 async with ClientSession(read_stream, write_stream) as session:
                     await session.initialize()
+                    if job_reference:
+                        arguments.update(await self._status_arguments(session, job_reference))
                     result = await session.call_tool(tool_name, arguments)
+        except GitHubMCPError:
+            raise
         except Exception as exc:
             logger.warning("GitHub MCP call failed (%s)", type(exc).__name__)
             raise GitHubMCPError("GitHub MCP request failed") from None
@@ -52,6 +67,26 @@ class GitHubMCPService:
             detail = f"GitHub MCP rejected the request: {reason}" if reason else "GitHub MCP rejected the request without a reason"
             raise GitHubMCPError(detail) from None
         return result.structuredContent, message
+
+    @staticmethod
+    async def _status_arguments(session, reference: str) -> dict:
+        cursor = None
+        for _ in range(10):
+            response = await session.list_tools(cursor=cursor)
+            tool = next((tool for tool in response.tools if tool.name == "get_copilot_job_status"), None)
+            if tool:
+                properties = tool.inputSchema.get("properties", {})
+                candidates = (("pull_number", "pullNumber", "pull_request_number", "pr_number", "id")
+                              if reference.startswith("pr:") else ("job_id", "jobId", "id"))
+                for field in candidates:
+                    if field in properties:
+                        value = reference.removeprefix("pr:")
+                        return {field: int(value) if properties[field].get("type") == "integer" else value}
+                break
+            cursor = response.nextCursor
+            if not cursor:
+                break
+        raise GitHubMCPError("GitHub MCP does not support tracking this Copilot job")
 
     @staticmethod
     def _safe_error(message: str) -> str:
@@ -103,17 +138,26 @@ Work only on the issue and the user's requested fix. Follow the repository's con
         return self._extract_job_result(structured, message)
 
     async def get_job_status(self, *, owner: str, repo: str, job_id: str) -> dict[str, str | None]:
-        if not re.fullmatch(r"[A-Za-z0-9._-]{1,200}", job_id):
+        if not re.fullmatch(r"(?:pr:[1-9][0-9]{0,9}|[A-Za-z0-9._-]{1,200})", job_id):
             raise ValueError("Invalid Copilot job id")
         structured, message = await self._call(
             "get_copilot_job_status",
-            {"owner": owner, "repo": repo, "id": job_id},
+            {"owner": owner, "repo": repo}, job_reference=job_id,
         )
         return self._extract_job_result(structured, message)
 
     @staticmethod
     def _extract_job_result(structured: object, message: str) -> dict[str, str | None]:
-        values: dict[str, str | None] = {"job_id": None, "pull_request_url": None, "message": message[:4_000] or "GitHub Copilot accepted the request."}
+        values: dict[str, str | None] = {"job_id": None, "pull_request_url": None,
+                                         "message": GitHubMCPService._safe_error(message), "status": None}
+        statuses = {
+            "pending": "pending", "queued": "pending", "requested": "pending", "waiting": "pending",
+            "running": "running", "in_progress": "running", "inprogress": "running", "working": "running",
+            "completed": "completed", "succeeded": "completed", "success": "completed",
+            "failed": "failed", "failure": "failed", "error": "failed", "timed_out": "failed",
+            "cancelled": "failed", "canceled": "failed", "action_required": "failed",
+        }
+        reported = set()
 
         def walk(value: object) -> None:
             if isinstance(value, dict):
@@ -123,6 +167,10 @@ Work only on the issue and the user's requested fix. Follow the repository's con
                         values["job_id"] = str(child)
                     if normalized in {"pull_request_url", "pr_url", "html_url"} and isinstance(child, str) and "/pull/" in child:
                         values["pull_request_url"] = child
+                    if normalized in {"status", "state", "job_status", "conclusion"} and isinstance(child, str):
+                        status = statuses.get(re.sub(r"[ -]+", "_", child.strip().lower()))
+                        if status:
+                            reported.add(status)
                     walk(child)
             elif isinstance(value, list):
                 for child in value:
@@ -134,6 +182,12 @@ Work only on the issue and the user's requested fix. Follow the repository's con
                 walk(json.loads(structured))
             except ValueError:
                 pass
+        try:
+            walk(json.loads(message))
+        except ValueError:
+            match = re.search(r"\b(?:job status|status|conclusion)\s*:\s*([\w-]+)", message, re.IGNORECASE)
+            if match and (status := statuses.get(match.group(1).lower().replace("-", "_"))):
+                reported.add(status)
         if not values["job_id"]:
             match = re.search(r"\bjob(?:[_ -]?id)\s*[:=]\s*[\"']?([A-Za-z0-9._-]+)", message, re.IGNORECASE)
             if match:
@@ -142,4 +196,11 @@ Work only on the issue and the user's requested fix. Follow the repository's con
             match = re.search(r"https://github\.com/[A-Za-z0-9-]+/[A-Za-z0-9_.-]+/pull/[0-9]+", message)
             if match:
                 values["pull_request_url"] = match.group(0)
+        values["status"] = next((status for status in ("failed", "completed", "running", "pending")
+                                 if status in reported), None)
+        url = values["pull_request_url"] or ""
+        if not re.fullmatch(r"https://github\.com/[A-Za-z0-9-]+/[A-Za-z0-9_.-]+/pull/[1-9][0-9]*", url):
+            values["pull_request_url"] = None
+        if not re.fullmatch(r"[A-Za-z0-9._-]{1,200}", values["job_id"] or ""):
+            values["job_id"] = None
         return values

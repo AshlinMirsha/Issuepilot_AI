@@ -1,6 +1,6 @@
 from langgraph.graph import END, START, StateGraph
 
-from app.agents.state import AgentState
+from app.agents.state import AgentState, WorkflowContext
 from app.agents.tools import analyze_issue, fetch_issue, find_duplicates, security_review
 
 
@@ -17,7 +17,7 @@ def flag_for_review(state: AgentState) -> dict:
 
 
 def build_workflow():
-    workflow = StateGraph(AgentState)
+    workflow = StateGraph(AgentState, context_schema=WorkflowContext)
     workflow.add_node("fetch_issue", fetch_issue)
     workflow.add_node("find_duplicates", find_duplicates)
     workflow.add_node("analyze_issue", analyze_issue)
