@@ -13,9 +13,12 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.engine import make_url
 from sqlalchemy.pool import NullPool
 
 from app.config import settings
+
+SUPABASE_POSTGRES_CA = Path(__file__).with_name("supabase-postgres-ca.pem")
 
 
 class WorkspaceUnavailable(RuntimeError):
@@ -89,6 +92,17 @@ def database_url() -> str:
     return "sqlite:///issuepilot-workspace.db"
 
 
+def _postgres_connect_args(url: str) -> dict:
+    options = {"connect_timeout": 5}
+    target = make_url(url)
+    if (target.host and target.host.lower().endswith(".pooler.supabase.com")
+            and target.query.get("sslmode") == "verify-full"
+            and target.query.get("sslrootcert") == "system"):
+        # Supavisor uses the Supabase CA, which isn't in the system trust store.
+        options["sslrootcert"] = str(SUPABASE_POSTGRES_CA)
+    return options
+
+
 @lru_cache(maxsize=2)
 def _engine(url: str):
     if url.startswith("sqlite:///"):
@@ -96,7 +110,7 @@ def _engine(url: str):
         engine = create_engine(url, hide_parameters=True)
     else:
         engine = create_engine(url, poolclass=NullPool, hide_parameters=True,
-                               connect_args={"connect_timeout": 5})
+                               connect_args=_postgres_connect_args(url))
     with engine.begin() as connection:
         if engine.dialect.name == "postgresql":
             connection.execute(text("SELECT pg_advisory_xact_lock(225731041)"))

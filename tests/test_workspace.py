@@ -15,7 +15,9 @@ from app.services import supabase_auth
 from app.services.github_mcp_service import GitHubMCPService
 from app.services.github_service import GitHubService
 from app.services.triage_service import TriageService
-from app.workspace_store import WorkspaceStore, WorkspaceUnavailable, database_url
+from app.workspace_store import (
+    SUPABASE_POSTGRES_CA, WorkspaceStore, WorkspaceUnavailable, _postgres_connect_args, database_url,
+)
 
 
 WORKSPACE_HEADERS = {"X-IssuePilot-Request": "workspace"}
@@ -317,6 +319,21 @@ def test_vercel_requires_durable_storage(workspace, monkeypatch):
         database_url()
     monkeypatch.setattr(settings, "WORKSPACE_DATABASE_URL", SecretStr("postgresql://db.example.test/workspace"))
     assert database_url() == "postgresql+psycopg://db.example.test/workspace"
+
+
+def test_workspace_uses_supabase_ca_only_for_pooler_system_trust():
+    pooler = "postgresql+psycopg://aws-0-example.pooler.supabase.com:5432/postgres"
+    system_trust = "?sslmode=verify-full&sslrootcert=system"
+    assert SUPABASE_POSTGRES_CA.is_file()
+    assert _postgres_connect_args(pooler + system_trust) == {
+        "connect_timeout": 5, "sslrootcert": str(SUPABASE_POSTGRES_CA),
+    }
+    assert _postgres_connect_args(pooler + "?sslmode=verify-full&sslrootcert=/my/ca.pem") == {
+        "connect_timeout": 5,
+    }
+    assert _postgres_connect_args("postgresql+psycopg://db.example.test/postgres" + system_trust) == {
+        "connect_timeout": 5,
+    }
 
 
 def test_copilot_status_uses_reported_state():

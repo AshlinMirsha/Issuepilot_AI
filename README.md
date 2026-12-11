@@ -85,6 +85,8 @@ Open `http://127.0.0.1:8000`. Create a root `.env` using `.env.example` as a ref
 | `GITHUB_MCP_URL` | Optional trusted MCP server that enables the Copilot toolset and accepts the connected user's GitHub OAuth token. Copilot eligibility, repository write access, and organization policies still apply. |
 | `NVIDIA_API_KEY`, `NVIDIA_MODEL`, `GROQ_API_KEY`, `GROQ_MODEL` | AI provider settings for triage and chat. |
 
+For a Supabase session pooler, use `sslmode=verify-full&sslrootcert=system` in `WORKSPACE_DATABASE_URL`. IssuePilot uses the bundled [Supabase PostgreSQL CA](https://supabase.com/docs/guides/platform/ssl-enforcement) for that setting on Supabase pooler hosts. An explicit certificate path is also supported.
+
 For Google and GitHub sign-in through Supabase, configure both providers in **Supabase → Authentication → Sign In / Providers** with their matching OAuth client IDs and secrets. Copy each provider's **Callback URL** from Supabase. For a hosted project it has the form `https://<project-ref>.supabase.co/auth/v1/callback`. Register that URL in **Google Auth Platform → Clients → Authorized redirect URIs** and in **GitHub → Settings → Developer settings → OAuth Apps → Authorization callback URL**.
 
 Under **Supabase → Authentication → URL Configuration**, set **Site URL** to the production IssuePilot origin. Add each IssuePilot callback to **Redirect URLs**, such as `https://issuepilot-ai.vercel.app/auth/supabase/callback` and `http://127.0.0.1:8000/auth/supabase/callback`. Start sign-in on the origin in `APP_BASE_URL` so the browser returns with the cookie needed to finish sign-in. Local IssuePilot runs that use hosted Supabase share the hosted Supabase provider callback.
