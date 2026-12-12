@@ -6,6 +6,7 @@ from app.services.github_service import GitHubService
 
 class WorkflowContext(TypedDict):
     github: GitHubService
+    issue: NotRequired[dict | None]
 
 
 class AgentState(TypedDict):

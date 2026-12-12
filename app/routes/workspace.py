@@ -9,7 +9,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.routes.auth import require_session
 from app.services import supabase_auth
-from app.services.github_service import GitHubService, validate_repository
+from app.services.github_service import GitHubService, github_retry_after, validate_repository
 from app.workspace_store import WorkspaceStore, WorkspaceUnavailable, activity, github_token_cipher, tasks
 
 router = APIRouter()
@@ -51,8 +51,12 @@ def github_error(error: Exception) -> HTTPException:
         response = error.response
         if response.status_code == 401:
             return HTTPException(409, "GitHub authorization expired. Reconnect GitHub.")
-        if response.status_code == 429 or response.headers.get("X-RateLimit-Remaining") == "0":
-            return HTTPException(429, "GitHub rate limit reached. Try again later.")
+        delay = github_retry_after(response)
+        if delay is not None:
+            minutes = (delay + 59) // 60
+            wait = f"{delay} seconds" if delay < 60 else f"{minutes} minute{'s' if minutes != 1 else ''}"
+            return HTTPException(429, f"GitHub rate limit reached. Try again in {wait}.",
+                                 headers={"Retry-After": str(delay)})
         if response.headers.get("X-GitHub-SSO"):
             return HTTPException(403, "Authorize this app for your GitHub organization through SSO, then retry.")
         if response.status_code == 403:

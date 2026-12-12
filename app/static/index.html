@@ -52,8 +52,8 @@
     .topbar{display:flex;height:60px;flex:0 0 60px;padding:0 24px;background:var(--toolbar-surface);border-bottom:1px solid #ffffffa8;gap:12px}
     .agent-info{display:none}.repo-pill,.branch-pill,.search-pill{display:flex;align-items:center;gap:9px;padding:8px 12px;border:1px solid #fff;border-radius:24px;background:#ffffff9c;color:#27334b;font-size:11px;box-shadow:0 2px 8px #25385b08}
     .repo-pill{max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.repo-pill strong{font-weight:650}.repo-pill .repo-symbol{font-size:15px}.branch-pill{margin-left:0;color:#56637a}.search-pill{margin-left:auto;min-width:190px;color:#8a94a8;font:inherit;font-size:11px;outline:0}.search-pill:focus{border-color:#b9c9f4}
-    .workspace{min-height:0;flex:1;display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:16px;padding:18px 18px 20px}
-    .chat-wrap{min-height:0;height:100%;padding:12px 18px 10px;overflow:auto;align-items:stretch;border-radius:19px;background:rgba(255,255,255,.23)}
+    .workspace{min-width:0;min-height:0;display:flex;padding:18px}
+    .chat-wrap{min-width:0;min-height:0;width:100%;height:100%;padding:12px 18px 10px;overflow:auto;align-items:stretch;border-radius:19px;background:rgba(255,255,255,.23)}
     .chat{width:min(790px,100%);min-height:100%;margin:auto;justify-content:center}.welcome{padding:16px 12px 20px}.welcome-icon{width:64px;height:64px;margin-bottom:12px}.welcome h1{font-size:var(--heading-size);font-weight:var(--heading-weight);line-height:var(--heading-leading);letter-spacing:var(--heading-tracking);color:var(--heading-color)}.welcome p{max-width:590px;font-size:var(--body-size);color:#68748a}.welcome .caps{display:none}
     .feature-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:min(100%,680px);margin:0 auto 16px}.feature-card{min-height:105px;border:1px solid #fff;border-radius:var(--card-radius);background:var(--surface);padding:13px 12px;text-align:left;color:#27334b;box-shadow:var(--card-shadow);cursor:pointer;transition:transform .16s,border-color .16s,background .16s}.feature-card:hover{transform:translateY(-2px);background:#fff;border-color:#d9e3ff}.feature-card.active{background:#eaf0ff;border-color:#c8d7ff}.feature-icon{display:block;margin-bottom:8px;color:#386ee5;font-size:20px}.feature-card b{display:block;font-size:13px;margin-bottom:3px}.feature-card span:last-child{font-size:10px;color:#788398;line-height:1.4}
     .message-list{width:min(700px,100%);padding:10px 0 20px}.msg{max-width:94%}.bubble{box-shadow:0 5px 17px #273a5c08}
@@ -62,9 +62,9 @@
     .suggestions{order:4}.suggestion{background:#ffffff9c;border-color:#fff;border-radius:12px}
     .context-rail{min-width:0;display:flex;flex-direction:column;gap:13px;overflow:auto}.rail-card{border:1px solid #fff;border-radius:19px;background:rgba(255,255,255,.58);padding:15px;box-shadow:0 6px 22px #33476a09}.rail-title{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:750;color:#28344c;margin-bottom:12px}.rail-link{margin-left:auto;color:#7e8aa0}.repo-name{padding:9px 10px;border-radius:10px;background:#eef2fa;font-size:11px;font-weight:650;overflow-wrap:anywhere;margin-bottom:10px}.context-row{display:flex;justify-content:space-between;gap:8px;padding:6px 0;color:#69758b;font-size:10px}.context-row strong{color:#33425d;font-weight:650}.agent-ready{display:flex;align-items:center;gap:9px;color:#3d4d64;font-size:11px}.agent-ready .dot{flex:none}.quick-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}.quick-action{border:0;border-radius:12px;background:#f2f5fb;color:#475774;padding:9px 4px 8px;cursor:pointer;font:inherit;font-size:9px}.quick-action:hover{background:#e6edff;color:#244caa}.quick-action .qa-icon{display:block;font-size:17px;margin-bottom:5px;color:#426fe0}.task-list{display:grid;gap:8px}.task-row{display:grid;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:7px;width:100%;border:0;border-radius:10px;background:#f5f7fc;padding:8px;text-align:left;color:#43506a;font:inherit;cursor:pointer}.task-row:hover{background:#eaf0ff}.task-status{font-size:13px;color:#50a978}.task-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px}.task-time{color:#8792a5;font-size:9px}.task-empty{font-size:10px;line-height:1.6;color:#79859a}.usage-row{display:flex;justify-content:space-between;color:#758198;font-size:10px}.usage-bar{height:7px;margin:10px 0 5px;border-radius:9px;background:#e5eaf3;overflow:hidden}.usage-bar i{display:block;width:0;height:100%;background:#5f8af3;border-radius:9px}.rail-hidden{display:none!important}
     .dashboard-tasks{width:min(720px,100%);margin:3px auto 0}.dashboard-task-heading{display:flex;align-items:center;justify-content:space-between;margin:0 4px 9px;font-size:13px;font-weight:750;color:#202b41}.dashboard-task-heading span{font-size:10px;font-weight:500;color:#77839a}.dashboard-tasks .task-list{display:grid;gap:6px}.dashboard-tasks .task-row{grid-template-columns:23px minmax(0,1fr) auto 42px;border:1px solid #ffffffb8;background:#ffffff75;border-radius:12px;padding:9px 11px}.dashboard-tasks .task-name{font-size:11px;color:#28344b}.dashboard-tasks .task-kind{border-radius:20px;background:#e9eef9;padding:4px 8px;font-size:9px;color:#596882}.dashboard-tasks .task-time{font-size:10px;color:#7b879c;text-align:right}.dashboard-tasks .task-empty{padding:13px;border:1px solid #ffffffb8;border-radius:12px;background:#ffffff75}
-    body.chatting .workspace{grid-template-columns:minmax(0,1fr) 220px}body.chatting .chat{justify-content:flex-start;padding-top:10px}body.chatting .chat-wrap{padding-top:5px}body.chatting .context-rail{opacity:.82}body.chatting .feature-grid,body.chatting .dashboard-tasks{display:none}body.chatting .composer-area{margin-top:auto;position:sticky;bottom:0;background:linear-gradient(0deg,#f4f6fc 72%,#f4f6fc00);padding-top:17px}
-    @media(max-width:1040px){.workspace{grid-template-columns:minmax(0,1fr) 220px;gap:10px;padding:12px}.context-rail{gap:9px}.rail-card{padding:12px}.quick-grid{grid-template-columns:repeat(2,1fr)}}
-    @media(max-width:760px){.app{grid-template-columns:1fr;padding:7px;gap:7px}.sidebar{position:relative;top:auto;height:auto;min-height:0;border-radius:17px;padding:9px 10px;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px}.brand{padding:0 3px;font-size:var(--brand-size)}.brand-mark{width:29px;height:29px}.new-chat{height:34px;justify-self:end}.side-nav,.side-label,.side-bottom{display:none}.recent-list{grid-column:1/-1;display:flex;flex-direction:row;max-height:none;overflow:auto}.recent-item{width:auto;max-width:180px;flex:0 0 auto}.main{height:calc(100dvh - 119px);min-height:480px;border-radius:18px}.topbar{height:48px;flex-basis:48px;padding:0 10px}.repo-pill{max-width:65%;font-size:10px}.branch-pill{display:none}.search-pill{min-width:0;margin-left:auto;padding:7px 10px}.workspace,body.chatting .workspace{grid-template-columns:minmax(0,1fr);padding:8px;gap:0}.context-rail{display:none}.chat-wrap{padding:8px 8px 5px}.welcome{padding:12px 4px 14px}.welcome h1{font-size:var(--heading-size)}.welcome p{font-size:var(--body-size)}.feature-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.feature-card{min-height:83px;padding:10px;border-radius:14px}.feature-icon{font-size:17px;margin-bottom:4px}.feature-card b{font-size:12px}.feature-card span:last-child{font-size:9px}.composer-area{width:100%}.message-list{gap:14px}.msg{max-width:100%}.bubble{font-size:12px}.disclaimer{font-size:9px}.search-pill{display:none}}
+    body.chatting .chat{justify-content:flex-start;padding-top:10px}body.chatting .chat-wrap{padding-top:5px}body.chatting .feature-grid,body.chatting .dashboard-tasks{display:none}body.chatting .composer-area{margin-top:auto;position:sticky;bottom:0;background:linear-gradient(0deg,#f4f6fc 72%,#f4f6fc00);padding-top:17px}
+    @media(max-width:1040px){.workspace{padding:12px}.context-rail{gap:9px}.rail-card{padding:12px}.quick-grid{grid-template-columns:repeat(2,1fr)}}
+    @media(max-width:760px){.app{grid-template-columns:1fr;padding:7px;gap:7px}.sidebar{position:relative;top:auto;height:auto;min-height:0;border-radius:17px;padding:9px 10px;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px}.brand{padding:0 3px;font-size:var(--brand-size)}.brand-mark{width:29px;height:29px}.new-chat{height:34px;justify-self:end}.side-nav,.side-label,.side-bottom{display:none}.recent-list{grid-column:1/-1;display:flex;flex-direction:row;max-height:none;overflow:auto}.recent-item{width:auto;max-width:180px;flex:0 0 auto}.main{height:calc(100dvh - 119px);min-height:480px;border-radius:18px}.topbar{height:48px;flex-basis:48px;padding:0 10px}.repo-pill{max-width:65%;font-size:10px}.branch-pill{display:none}.search-pill{min-width:0;margin-left:auto;padding:7px 10px}.workspace{padding:8px}.chat-wrap{padding:8px 8px 5px}.welcome{padding:12px 4px 14px}.welcome h1{font-size:var(--heading-size)}.welcome p{font-size:var(--body-size)}.feature-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.feature-card{min-height:83px;padding:10px;border-radius:14px}.feature-icon{font-size:17px;margin-bottom:4px}.feature-card b{font-size:12px}.feature-card span:last-child{font-size:9px}.composer-area{width:100%}.message-list{gap:14px}.msg{max-width:100%}.bubble{font-size:12px}.disclaimer{font-size:9px}.search-pill{display:none}}
   </style>
   <style>
     .sign-out{min-height:36px;white-space:nowrap;border:1px solid var(--action-border);border-radius:12px;background:var(--action-surface);color:var(--action-ink);padding:6px 12px;font:inherit;font-size:12px;font-weight:650;cursor:pointer}
@@ -92,12 +92,20 @@
     </aside>
     <main class="main">
       <header class="topbar">
-        <button type="button" class="repo-pill" id="repositoryPicker"><span class="repo-symbol" aria-hidden="true">◉</span><strong id="repoPillText">Choose a repository</strong><span aria-hidden="true">⌄</span></button>
+        <div class="repository-control">
+          <button type="button" class="repo-pill" id="repositoryPicker" aria-expanded="false" aria-controls="repositoryDropdown"><span class="repo-symbol" aria-hidden="true">◉</span><strong id="repoPillText">Choose a repository</strong><span class="dropdown-chevron" aria-hidden="true"></span></button>
+          <div class="repository-dropdown" id="repositoryDropdown" hidden>
+            <div class="dropdown-options" id="repositoryOptions" role="group" aria-label="Repositories"></div>
+            <button class="module-control dropdown-browse" type="button" id="browseRepositories">Browse all repositories</button>
+          </div>
+        </div>
         <div class="branch-pill"><span aria-hidden="true">⑂</span><span id="branchName">Default branch</span></div>
         <input class="search-pill" id="conversationSearch" type="search" aria-label="Search conversations" placeholder="⌕  Search conversations…">
+        <button class="module-control context-toggle" id="contextToggle" type="button" aria-expanded="false" aria-controls="contextRail">Context</button>
         <form action="/auth/logout" method="post"><button class="sign-out" type="submit">Sign out</button></form>
       </header>
       <div class="workspace-oauth-status" id="workspaceOauthStatus" hidden></div>
+      <div class="workspace-body">
       <div class="workspace" id="homeWorkspace">
       <section class="chat-wrap" id="chatWrap">
         <div class="chat" id="chat">
@@ -122,18 +130,24 @@
           <section class="dashboard-tasks" aria-label="Recent tasks"><div class="dashboard-task-heading">Recent tasks</div><div class="task-list" id="taskList"><div class="task-empty">Loading tasks…</div></div></section>
         </div>
       </section>
-      <aside class="context-rail" aria-label="Repository and agent context">
-        <section class="rail-card"><div class="rail-title"><span>◉</span>Repository context</div><div class="repo-name" id="repoContextName">No repository selected</div><div class="context-row"><span>Current issue</span><strong id="issueContext">—</strong></div><div class="context-row"><span>Fix requests</span><strong>Require confirmation</strong></div></section>
-        <section class="rail-card"><div class="rail-title">Agent status</div><div class="agent-ready"><i class="dot"></i><span>Ready · connected on demand</span></div></section>
-        <section class="rail-card"><div class="rail-title">Quick actions</div><div class="quick-grid"><button class="quick-action" data-quick="new"><span class="qa-icon">＋</span>New task</button><button class="quick-action" data-quick="summarize"><span class="qa-icon">▤</span>Summarize</button><button class="quick-action" data-quick="agent"><span class="qa-icon">↗</span>Run agent</button></div></section>
-        <section class="rail-card"><div class="rail-title">Review step</div><div class="usage-row"><span>Review the suggested labels and reply</span></div></section>
-      </aside>
       </div>
       <section class="workspace-module" id="workspaceModule" aria-labelledby="moduleTitle" hidden>
         <div class="module-heading"><h1 id="moduleTitle" tabindex="-1"></h1><div class="module-actions" id="moduleActions"></div></div>
         <div id="moduleBody"></div>
       </section>
+      <aside class="context-rail" id="contextRail" aria-label="Repository and agent context">
+        <button class="module-control context-close" id="contextClose" type="button">Close context</button>
+        <section class="rail-card"><div class="rail-title"><span>◉</span>Repository context</div><div class="repo-name" id="repoContextName">No repository selected</div><div class="context-row"><span>Current issue</span><strong id="issueContext">—</strong></div><div class="context-row"><span>Fix requests</span><strong>Require confirmation</strong></div></section>
+        <section class="rail-card"><div class="rail-title">Agent status</div><div class="agent-ready"><i class="dot"></i><span>Ready · connected on demand</span></div></section>
+        <section class="rail-card"><div class="rail-title">Quick actions</div><div class="quick-grid"><button class="quick-action" data-quick="new"><span class="qa-icon">＋</span>New task</button><button class="quick-action" data-quick="summarize"><span class="qa-icon">▤</span>Summarize</button><button class="quick-action" data-quick="agent"><span class="qa-icon">↗</span>Run agent</button></div></section>
+        <section class="rail-card"><div class="rail-title">Review step</div><button class="module-control" type="button" data-quick="review">Review suggested labels and replies</button></section>
+      </aside>
+      </div>
     </main>
+  </div>
+  <div class="snackbar" id="workspaceSnackbar">
+    <span id="snackbarMessage" role="status" aria-atomic="true"></span>
+    <button type="button" id="snackbarDismiss" aria-label="Dismiss notification" disabled>×</button>
   </div>
   <script>
     const list = document.getElementById('messages');
@@ -236,7 +250,15 @@
       }
       scrollBottom(); return row;
     }
-    function scrollBottom(){ const wrap=document.getElementById('chatWrap'); requestAnimationFrame(()=>wrap.scrollTop=wrap.scrollHeight); }
+    const chatWrap = document.getElementById('chatWrap');
+    let scrollFrame = 0;
+    function scrollBottom(){
+      if(scrollFrame)return;
+      scrollFrame=requestAnimationFrame(()=>{
+        scrollFrame=0;
+        chatWrap.scrollTop=chatWrap.scrollHeight;
+      });
+    }
     function setBusy(value){busy=value;sendButton.disabled=value;sendButton.innerHTML=value?'<span class="typing"><i></i><i></i><i></i></span>':'↑';}
     function parseGithubUrl(text){
       const match=text.match(/https?:\/\/github\.com\/([A-Za-z0-9-]{1,39})\/([A-Za-z0-9_.-]{1,100})(?:\/issues\/([1-9][0-9]*))?(?:\.git)?\/?/i);
@@ -247,24 +269,6 @@
       const tags=[`<span class="tag">${escapeHtml(data.classification)}</span>`,`<span class="tag pri">${escapeHtml(data.priority)} priority</span>`,...(data.suggested_labels||[]).map(label=>`<span class="tag">${escapeHtml(label)}</span>`)].join('');
       const duplicates=(data.potential_duplicates||[]).map(item=>`<li><a href="${escapeHtml(item.url)}" target="_blank" rel="noopener">#${escapeHtml(item.number)} · ${escapeHtml(item.title)}</a> (${Math.round(item.similarity*100)}% similar)</li>`).join('');
       return `<div class="result-card"><div class="result-top"><b>Issue #${escapeHtml(data.issue_number||'')} · ${escapeHtml(data.issue_title||'Issue analysis')}</b><span class="pill ${data.manual_review_required?'review':''}">${data.manual_review_required?'Needs human review':'Triage complete'}</span></div><div class="summary">${escapeHtml(data.summary)}</div><div class="tags">${tags}</div><div class="detail-label">Suggested maintainer reply</div><div class="reply">${escapeHtml(data.maintainer_response)}</div><div class="detail-label">Possible duplicates</div>${duplicates?`<ul class="dup">${duplicates}</ul>`:`<div class="summary">${data.duplicate_detection_status==='unavailable'?'Duplicate detection was unavailable.':'No likely duplicates found.'}</div>`}${data.prompt_injection_warning?'<div class="warning">This issue includes text that may attempt to manipulate the agent. Review the result carefully.</div>':''}<div class="result-actions"><a href="${escapeHtml(href)}" target="_blank" rel="noopener">Open issue on GitHub ↗</a></div></div>`;
-    }
-    async function findLatestIssue(repo){
-      setBusy(true);
-      const typing=addMessage('<span class="typing"><i></i><i></i><i></i></span> Finding the latest open issue…','assistant',true,false);
-      try{
-        const response=await fetch(`/issues/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}/latest-open`);
-        const data=await response.json();if(!response.ok)throw new Error(data.detail||`Request failed (${response.status})`);
-        activeIssue={owner:repo.owner,repo:repo.repo,issue_number:data.issue_number,title:data.title};updateIssueContext();
-        typing.remove();addMessage(`I found the latest open issue, #${data.issue_number}: ${data.title}. I’ll review it now.`);
-      }catch(error){
-        typing.remove();
-        const message=error.message==='No open issues found in this repository'
-          ? 'I couldn’t find an open issue in that repository. I can only triage or fix an issue that already exists.'
-          : `${error.message}. Check the repository and connect GitHub for private access.`;
-        addMessage(message);setBusy(false);return;
-      }
-      setBusy(false);
-      await runTriage(repo,activeIssue.issue_number);
     }
     async function runTriage(repo, issue){
       if(issue&&(!activeIssue||activeIssue.owner!==repo.owner||activeIssue.repo!==repo.repo||activeIssue.issue_number!==Number(issue)))activeIssue={owner:repo.owner,repo:repo.repo,issue_number:Number(issue),title:''};
@@ -303,9 +307,7 @@
       setBusy(true);
       const typing=addMessage('<span class="typing"><i></i><i></i><i></i></span> Thinking…','assistant',true,false);
       try{
-        const response=await fetch('/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:conversation.slice(-12)})});
-        const data=await response.json();
-        if(!response.ok)throw new Error(data.detail||`Request failed (${response.status})`);
+        const data=await workspaceFetch('/chat',writeOptions('POST',{messages:conversation.slice(-12)}));
         typing.remove();addMessage(data.reply||'I couldn’t form a response just now. Please try again.');
       }catch(error){
         typing.remove();addMessage(`${error.message}. Please try again in a moment.`);
@@ -319,8 +321,10 @@
         activeIssue=null;
         updateIssueContext();
         if(githubConnection && !sameRepository(selectedRepository,parsed)){
+          setBusy(true);
           try{await saveRepository(parsed);}
           catch(error){addMessage(error.message);return;}
+          finally{setBusy(false);}
         }
         if(isExplicitFixRequest(clean) && parsed.issue){
           openFixDialog(parsed,Number(parsed.issue),clean);
@@ -329,7 +333,7 @@
         if(parsed.issue){pendingRepository=null;await runTriage(parsed,parsed.issue);return;}
         pendingRepository=null;
         addMessage(`I found <strong>${escapeHtml(parsed.owner)}/${escapeHtml(parsed.repo)}</strong>. I’ll look for the most recently updated open issue and review it.`,'assistant',true);
-        await findLatestIssue(parsed);return;
+        await runTriage(parsed);return;
       }
       if(isExplicitFixRequest(clean)){
         if(activeIssue && sameRepository(activeIssue,selectedRepository))openFixDialog(activeIssue,activeIssue.issue_number,clean);
@@ -346,8 +350,9 @@
       if(pendingRepository){addMessage('Please send the issue number, or a direct GitHub issue link. I can only triage an issue that already exists.');return;}
       await askAgent();
     }
-    document.getElementById('chatForm').addEventListener('submit',event=>{event.preventDefault();const value=input.value;input.value='';input.style.height='auto';handle(value);});
-    input.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();document.getElementById('chatForm').requestSubmit();}});
+    const chatForm = document.getElementById('chatForm');
+    chatForm.addEventListener('submit',event=>{event.preventDefault();if(busy)return;const value=input.value;input.value='';input.style.height='auto';handle(value);});
+    input.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey&&!event.isComposing){event.preventDefault();chatForm.requestSubmit();}});
     input.addEventListener('input',()=>{input.style.height='auto';input.style.height=Math.min(input.scrollHeight,120)+'px';});
     document.querySelectorAll('.suggestion').forEach(button=>button.addEventListener('click',()=>handle(button.dataset.prompt)));
     document.getElementById('newChat').addEventListener('click',()=>{if(!busy){navigateWorkspace('home');startNewChat();}});
@@ -356,7 +361,10 @@
     document.querySelectorAll('[data-action]').forEach(button=>button.addEventListener('click',()=>navigateWorkspace(button.dataset.action==='review'?'tasks':'issues')));
     document.querySelectorAll('[data-quick]').forEach(button=>button.addEventListener('click',()=>{
       if(button.dataset.quick==='agent')navigateWorkspace('agents');
-      else if(button.dataset.quick==='summarize' && activeIssue && sameRepository(activeIssue,selectedRepository) && !busy)runTriage(activeIssue,activeIssue.issue_number);
+      else if(button.dataset.quick==='review')navigateWorkspace('tasks');
+      else if(button.dataset.quick==='summarize' && activeIssue && sameRepository(activeIssue,selectedRepository) && !busy){
+        navigateWorkspace('home');runTriage(activeIssue,activeIssue.issue_number);
+      }
       else navigateWorkspace('issues');
     }));
     renderRecents();

@@ -1,4 +1,5 @@
 import re
+from collections import OrderedDict
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
@@ -9,6 +10,7 @@ from pydantic import SecretStr
 
 from app.config import Settings, settings
 from app.main import app
+from app.routes import auth
 from app.routes.auth import SESSION_COOKIE, encode_cookie
 from app.schemas.triage import TriageResult
 from app.services import supabase_auth
@@ -418,3 +420,67 @@ def test_direct_google_oauth_uses_explicit_callback_without_supabase(workspace, 
         response = browser.get("/auth/google")
         assert response.headers["location"] == "/signin?auth=google-wrong-origin"
         assert "set-cookie" not in response.headers
+
+
+def test_latest_triage_reuses_the_issue_returned_by_github(workspace, github_api, monkeypatch):
+    client, connect = workspace
+    connect("account-one", 11, "user-one-token")
+
+    async def analyze(self, **kwargs):
+        assert kwargs["body"] == ISSUE["body"]
+        return TriageResult(classification="bug", priority="low", summary="Layout regression.",
+                            suggested_labels=["bug"], maintainer_response="Thanks for the report.",
+                            prompt_injection_detected=False, confidence=0.9)
+
+    monkeypatch.setattr(TriageService, "analyze", analyze)
+    with client("account-one") as browser:
+        response = browser.post("/issues/example/private-repo/triage-latest", headers=WORKSPACE_HEADERS)
+        assert response.status_code == 200, response.text
+        assert response.json()["issue_number"] == ISSUE["number"]
+        assert not any(url.endswith("/issues/7") for url, _, _ in github_api)
+
+
+def test_signup_policy_and_rate_limit_are_scoped_to_valid_attempts(workspace, monkeypatch):
+    client, _ = workspace
+    monkeypatch.setattr(settings, "SUPABASE_URL", "https://project.supabase.co")
+    monkeypatch.setattr(settings, "SUPABASE_PUBLISHABLE_KEY", SecretStr("sb_publishable_test"))
+    monkeypatch.setattr(settings, "APP_BASE_URL", ORIGIN)
+    monkeypatch.setattr(auth, "attempts", OrderedDict())
+    calls = []
+
+    async def post(config, endpoint, payload, **params):
+        calls.append((endpoint, payload["email"], payload["password"]))
+        if endpoint == "signup":
+            raise supabase_auth.SupabaseAuthError("email-rate-limited")
+        raise supabase_auth.SupabaseAuthError("rejected")
+
+    monkeypatch.setattr(supabase_auth, "post", post)
+    with client(None) as browser:
+        form = browser.get("/signup")
+        token = re.search(r'name="csrf_token" value="([^"]+)"', form.text)[1]
+        assert 'minlength="8"' in form.text
+        assert "uppercase letter" in form.text
+        fields = {"csrf_token": token, "name": "Taylor", "education": "Engineering", "email": "one@example.com"}
+        for password in ("Aab123!", "aabb123!", "AABB123!", "Aabbcdd!", "Aabb1234") * 3:
+            result = browser.post("/auth/signup", data={**fields, "password": password, "confirm_password": password})
+            assert result.headers["location"] == "/signup?auth=weak-password"
+        assert calls == []
+
+        valid = {**fields, "password": "Aabb123!", "confirm_password": "Aabb123!"}
+        for _ in range(10):
+            assert browser.post("/auth/signup", data=valid).headers["location"] == "/signup?auth=email-rate-limited"
+        assert browser.post("/auth/signup", data=valid).headers["location"] == "/signup?auth=rate-limited"
+        other = browser.post("/auth/signup", data={**valid, "email": "two@example.com"})
+        assert other.headers["location"] == "/signup?auth=email-rate-limited"
+        signin = browser.post("/auth/signin", data={"csrf_token": token, "email": "one@example.com", "password": "legacy"})
+        assert signin.headers["location"] == "/signin?auth=invalid-credentials"
+        assert calls[-1] == ("token", "one@example.com", "legacy")
+
+
+def test_google_callback_reports_configuration_error(supabase_github):
+    client, _, exchanges = supabase_github
+    with client(None) as browser:
+        browser.get("/auth/google")
+        response = browser.get("/auth/supabase/callback", params={"error": "redirect_uri_mismatch"})
+        assert response.headers["location"] == "/signin?auth=google-config"
+        assert not exchanges

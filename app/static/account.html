@@ -34,9 +34,10 @@
     .field { display: grid; gap: 5px; font-size: var(--control-size); font-weight: var(--control-weight); }
     .field input { width: 100%; min-height: 44px; padding: 9px 11px; border: 1px solid var(--action-border); border-radius: var(--control-radius); background: #fff; color: var(--ink); font: inherit; font-size: var(--body-size); font-weight: 400; }
     .field input:focus-visible, .submit:focus-visible { outline: 2px solid var(--blue-text); outline-offset: 2px; }
-    .field small { color: var(--muted); font-size: .78rem; font-weight: 400; }
+    .password-help { color: var(--muted); font-size: .78rem; line-height: 1.5; }
     .submit { min-height: 44px; border: 0; border-radius: var(--control-radius); background: var(--blue-text); color: #fff; font: inherit; font-size: var(--control-size); font-weight: var(--control-weight); cursor: pointer; }
     .submit:hover { background: #1d3d88; }
+    .submit:disabled { opacity: .72; cursor: wait; }
     .divider { display: flex; align-items: center; gap: 10px; margin: 15px 0; color: var(--muted); font-size: .8rem; }
     .divider::before, .divider::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
     .switch, .account-status { margin: 16px 0 0; font-size: .88rem; line-height: 1.5; }
@@ -77,7 +78,8 @@
           </fieldset>
           <label class="field">Password<input type="password" name="password" autocomplete="__PASSWORD_AUTOCOMPLETE__" __PASSWORD_RULE__ maxlength="128" required></label>
           <fieldset __SIGNUP_ONLY__>
-            <label class="field">Confirm password<input type="password" name="confirm_password" autocomplete="new-password" minlength="15" maxlength="128" required><small>Use at least 15 characters for your password.</small></label>
+            <small id="password-help" class="password-help">__PASSWORD_HELP__</small>
+            <label class="field">Confirm password<input type="password" name="confirm_password" autocomplete="new-password" minlength="8" maxlength="128" required></label>
           </fieldset>
           <button class="submit" type="submit">__FORM_LABEL__</button>
         </form>
@@ -90,5 +92,32 @@
       </section>
     </main>
   </div>
+  <script>
+    const credentialForm = document.querySelector('.credential-form');
+    const submit = credentialForm.querySelector('.submit');
+    const password = credentialForm.elements.password;
+    const confirmation = credentialForm.elements.confirm_password;
+    const submitLabel = submit.textContent;
+    function matchPasswords() {
+      confirmation.setCustomValidity(confirmation.value && confirmation.value !== password.value
+        ? 'Your passwords do not match.' : '');
+    }
+    password.addEventListener('input', matchPasswords);
+    confirmation.addEventListener('input', matchPasswords);
+    credentialForm.addEventListener('submit', event => {
+      matchPasswords();
+      if (submit.disabled || !credentialForm.reportValidity()) {
+        event.preventDefault();
+        return;
+      }
+      submit.disabled = true;
+      submit.textContent = confirmation.closest('fieldset').disabled
+        ? 'Signing in…' : 'Creating account…';
+    });
+    window.addEventListener('pageshow', () => {
+      submit.disabled = false;
+      submit.textContent = submitLabel;
+    });
+  </script>
 </body>
 </html>

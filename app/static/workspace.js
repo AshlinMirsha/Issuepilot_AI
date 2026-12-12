@@ -14,13 +14,26 @@ const moduleTitle = document.getElementById('moduleTitle');
 const moduleBody = document.getElementById('moduleBody');
 const moduleActions = document.getElementById('moduleActions');
 const homeWorkspace = document.getElementById('homeWorkspace');
+const contextRail = document.getElementById('contextRail');
+const contextToggle = document.getElementById('contextToggle');
+const repositoryPicker = document.getElementById('repositoryPicker');
+const repositoryDropdown = document.getElementById('repositoryDropdown');
+const repositoryOptions = document.getElementById('repositoryOptions');
+const snackbar = document.getElementById('workspaceSnackbar');
+const snackbarMessage = document.getElementById('snackbarMessage');
+const snackbarDismiss = document.getElementById('snackbarDismiss');
 let githubConnection = null;
 let workspaceStateLoaded = false;
 let githubConfigured = true;
 let activeView = 'home';
 let viewController;
 let stateRequest = 0;
+let workspaceStatePromise;
+let firstRepositoryPage;
 let recentRequest = 0;
+let dropdownRequest;
+let snackbarTimer;
+let repositorySaving = false;
 const selectionChannel = typeof BroadcastChannel === 'function'
   ? new BroadcastChannel('issuepilot.workspace.' + accountNamespace) : null;
 const githubConnectPath = '/auth/github?mode=connect';
@@ -47,6 +60,96 @@ function control(label, handler, className = 'module-control') {
   button.type = 'button';
   button.addEventListener('click', handler);
   return button;
+}
+
+function dismissSnackbar() {
+  clearTimeout(snackbarTimer);
+  snackbar.classList.remove('visible');
+  snackbarDismiss.disabled = true;
+  snackbarMessage.textContent = '';
+}
+
+function showSnackbar(message, {error = false} = {}) {
+  clearTimeout(snackbarTimer);
+  snackbar.dataset.error = error;
+  snackbarMessage.textContent = message;
+  snackbarDismiss.disabled = false;
+  snackbar.classList.add('visible');
+  scheduleSnackbarDismissal();
+}
+
+function scheduleSnackbarDismissal() {
+  clearTimeout(snackbarTimer);
+  if (snackbar.classList.contains('visible') && snackbar.dataset.error !== 'true' && !snackbar.matches(':hover, :focus-within')) {
+    snackbarTimer = setTimeout(dismissSnackbar, 5000);
+  }
+}
+
+function setContextOpen(open, restoreFocus = false) {
+  contextRail.classList.toggle('is-open', open);
+  contextToggle.setAttribute('aria-expanded', String(open));
+  if (open) document.getElementById('contextClose').focus();
+  else if (restoreFocus) contextToggle.focus();
+}
+
+function closeRepositoryDropdown({restoreFocus = false} = {}) {
+  dropdownRequest?.abort();
+  dropdownRequest = null;
+  repositoryDropdown.hidden = true;
+  repositoryPicker.setAttribute('aria-expanded', 'false');
+  if (restoreFocus) repositoryPicker.focus();
+}
+
+async function openRepositoryDropdown() {
+  setContextOpen(false);
+  repositoryPicker.setAttribute('aria-expanded', 'true');
+  repositoryDropdown.hidden = false;
+  const controller = new AbortController();
+  dropdownRequest = controller;
+  const {signal} = controller;
+  const status = node('div', 'dropdown-status', 'Loading repositories…');
+  status.setAttribute('role', 'status');
+  repositoryOptions.replaceChildren(status);
+  try {
+    if (!workspaceStateLoaded) await loadWorkspaceState();
+    if (signal.aborted) return;
+    if (!githubConnection) {
+      status.textContent = 'Connect GitHub to choose a repository.';
+      return;
+    }
+    const {items} = await loadRepositoryPage(1, signal);
+    if (signal.aborted) return;
+    const options = items.filter(repo => !sameRepository(repo, selectedRepository));
+    if (selectedRepository) options.unshift(selectedRepository);
+    if (!options.length) {
+      status.textContent = 'No repositories are accessible.';
+      return;
+    }
+    repositoryOptions.replaceChildren();
+    for (const repo of options) {
+      const option = control(repo.full_name, async () => {
+        if (repositorySaving) return;
+        if (sameRepository(repo, selectedRepository)) {
+          closeRepositoryDropdown({restoreFocus: true});
+          return;
+        }
+        option.disabled = true;
+        try {
+          await saveRepository(repo);
+          if (!signal.aborted) closeRepositoryDropdown({restoreFocus: true});
+          if (activeView === 'issues' || activeView === 'repos') renderWorkspaceView();
+        } catch (error) {
+          showSnackbar(error.message, {error: true});
+        } finally {
+          option.disabled = false;
+        }
+      }, 'module-control dropdown-option');
+      if (sameRepository(repo, selectedRepository)) option.setAttribute('aria-current', 'true');
+      repositoryOptions.append(option);
+    }
+  } catch (error) {
+    if (!signal.aborted) status.textContent = error.message;
+  }
 }
 
 function link(label, href, external = false) {
@@ -125,25 +228,49 @@ function row(title, description, metadata = []) {
   return {card, actions};
 }
 
-async function loadWorkspaceState() {
+function loadWorkspaceState({fresh = false} = {}) {
+  if (workspaceStatePromise && !fresh) return workspaceStatePromise;
   const request = ++stateRequest;
-  const state = await workspaceFetch('/api/workspace');
-  if (stateRequest !== request) return;
-  githubConnection = state.github;
-  githubConfigured = state.github_configured;
-  workspaceStateLoaded = true;
-  setRepository(state.repository);
-  document.getElementById('githubSidebarStatus').textContent = githubConnection
-    ? 'Connected as ' + githubConnection.login : 'GitHub is not connected';
-  document.getElementById('githubSidebarButton').textContent = githubConnection ? 'Manage GitHub' : 'Connect GitHub';
+  const pending = workspaceFetch('/api/workspace').then(state => {
+    if (stateRequest !== request) return;
+    if (githubConnection?.login !== state.github?.login) firstRepositoryPage = null;
+    githubConnection = state.github;
+    githubConfigured = state.github_configured;
+    workspaceStateLoaded = true;
+    setRepository(state.repository);
+    document.getElementById('githubSidebarStatus').textContent = githubConnection
+      ? 'Connected as ' + githubConnection.login : 'GitHub is not connected';
+    document.getElementById('githubSidebarButton').textContent = githubConnection ? 'Manage GitHub' : 'Connect GitHub';
+  }).finally(() => {
+    if (workspaceStatePromise === pending) workspaceStatePromise = null;
+  });
+  workspaceStatePromise = pending;
+  return pending;
+}
+
+async function loadRepositoryPage(page, signal) {
+  if (page === 1 && firstRepositoryPage?.expires > Date.now()) return firstRepositoryPage.data;
+  const login = githubConnection?.login;
+  const data = await workspaceFetch('/api/repositories?page=' + page, {signal});
+  if (page === 1 && login === githubConnection?.login && !signal.aborted) {
+    firstRepositoryPage = {data, expires: Date.now() + 30_000};
+  }
+  return data;
 }
 
 async function saveRepository(repo) {
-  const selected = await workspaceFetch('/api/workspace/repository', writeOptions('PUT', {owner: repo.owner, repo: repo.repo}));
-  ++stateRequest;
-  setRepository(selected);
-  selectionChannel?.postMessage('selection');
-  return selected;
+  if (repositorySaving) throw new Error('A repository selection is already in progress.');
+  repositorySaving = true;
+  try {
+    const selected = await workspaceFetch('/api/workspace/repository', writeOptions('PUT', {owner: repo.owner, repo: repo.repo}));
+    ++stateRequest;
+    setRepository(selected);
+    selectionChannel?.postMessage('selection');
+    showSnackbar('Selected ' + selected.full_name);
+    return selected;
+  } finally {
+    repositorySaving = false;
+  }
 }
 
 function fromLocation() {
@@ -152,6 +279,8 @@ function fromLocation() {
 
 function navigateWorkspace(view, {replace = false, focus = true} = {}) {
   if (!(view in views)) return;
+  closeRepositoryDropdown();
+  setContextOpen(false);
   const path = '/workspace' + views[view][1];
   if (location.pathname !== path) history[replace ? 'replaceState' : 'pushState']({}, '', path);
   activeView = view;
@@ -219,7 +348,7 @@ function renderConnection(view) {
       disconnect.disabled = true;
       try {
         await workspaceFetch('/api/workspace/github', {method: 'DELETE'});
-        await loadWorkspaceState();
+        await loadWorkspaceState({fresh: true});
         selectionChannel?.postMessage('selection');
         renderWorkspaceView();
       } catch (error) {
@@ -295,7 +424,7 @@ async function renderRepositories(signal) {
     progress.textContent = 'Loading repositories from GitHub…';
     try {
       while (nextPage && !signal.aborted) {
-        const data = await workspaceFetch('/api/repositories?page=' + nextPage, {signal});
+        const data = await loadRepositoryPage(nextPage, signal);
         if (signal.aborted) return;
         for (const repo of data.items) repositories.set(repo.id, repo);
         nextPage = data.has_more ? nextPage + 1 : 0;
@@ -327,7 +456,7 @@ function renderIssues(signal) {
   search.maxLength = 150;
   search.placeholder = 'Search issues by text or number…';
   search.setAttribute('aria-label', 'Search issues');
-  const filter = node('select');
+  const filter = node('select', 'issue-state');
   filter.setAttribute('aria-label', 'Issue state');
   for (const [value, label] of [['all', 'All states'], ['open', 'Open'], ['closed', 'Closed']]) {
     const option = node('option', null, label);
@@ -342,7 +471,7 @@ function renderIssues(signal) {
   const progress = node('div', 'module-load');
   progress.setAttribute('role', 'status');
   moduleBody.replaceChildren(repoName, toolbar, results, progress);
-  let requestVersion = 0;
+  let issueRequest;
 
   function appendIssue(issue) {
     const item = row('#' + issue.number + ' ' + issue.title, null,
@@ -353,10 +482,13 @@ function renderIssues(signal) {
     const href = 'https://github.com/' + repo.owner + '/' + repo.repo + '/issues/' + issue.number;
     const triage = control('Triage', async () => {
       triage.disabled = true;
+      activeIssue = {owner: repo.owner, repo: repo.repo, issue_number: issue.number, title: issue.title};
+      updateIssueContext();
       notice(result, 'Reviewing the issue…');
       try {
         const data = await workspaceFetch(issuePath(repo) + '/' + issue.number + '/triage', {method: 'POST'});
         result.innerHTML = triageCard(data, href);
+        showSnackbar('Reviewed issue #' + issue.number);
       } catch (error) {
         notice(result, error.message, () => triage.click(), true);
       } finally {
@@ -370,19 +502,21 @@ function renderIssues(signal) {
   }
 
   async function load(page = 1) {
-    const version = ++requestVersion;
+    issueRequest?.abort();
+    issueRequest = new AbortController();
+    const requestSignal = AbortSignal.any([signal, issueRequest.signal]);
     if (page === 1) results.replaceChildren();
     progress.textContent = 'Loading issues from GitHub…';
     try {
       const params = new URLSearchParams({page, state: filter.value, q: search.value.trim()});
-      const data = await workspaceFetch(issuePath(repo) + '?' + params, {signal});
-      if (signal.aborted || version !== requestVersion) return;
+      const data = await workspaceFetch(issuePath(repo) + '?' + params, {signal: requestSignal});
+      if (requestSignal.aborted) return;
       if (!data.items.length && !data.has_more && !results.childElementCount) notice(results, 'No issues match these filters.');
       data.items.forEach(appendIssue);
       progress.replaceChildren();
       if (data.has_more) progress.append(control('Load more issues', () => load(page + 1)));
     } catch (error) {
-      if (!signal.aborted && version === requestVersion) githubFailure(progress, error, () => load(page));
+      if (!requestSignal.aborted) githubFailure(progress, error, () => load(page));
     }
   }
 
@@ -432,6 +566,7 @@ function openFixDialog(repo, number, prompt = '') {
       await workspaceFetch(issuePath(repo) + '/' + number + '/fix', writeOptions('POST', {prompt: description}));
       dialog.close();
       navigateWorkspace('tasks');
+      showSnackbar('Fix request sent for issue #' + number);
     } catch (error) {
       feedback.textContent = error.message;
       submit.disabled = false;
@@ -592,7 +727,32 @@ if (Object.hasOwn(githubMessages, oauthResult)) {
 window.addEventListener('focus', synchronizeSelection);
 window.addEventListener('popstate', () => navigateWorkspace(fromLocation(), {replace: true}));
 document.querySelectorAll('[data-nav]').forEach(button => button.addEventListener('click', () => navigateWorkspace(button.dataset.nav)));
-document.getElementById('repositoryPicker').addEventListener('click', () => navigateWorkspace('repos'));
+repositoryPicker.addEventListener('click', () => {
+  if (repositoryDropdown.hidden) openRepositoryDropdown();
+  else closeRepositoryDropdown();
+});
+document.getElementById('browseRepositories').addEventListener('click', () => navigateWorkspace('repos'));
+contextToggle.addEventListener('click', () => {
+  closeRepositoryDropdown();
+  setContextOpen(!contextRail.classList.contains('is-open'), true);
+});
+document.getElementById('contextClose').addEventListener('click', () => setContextOpen(false, true));
+document.addEventListener('pointerdown', event => {
+  if (!repositoryDropdown.hidden && !event.target.closest('.repository-control')) closeRepositoryDropdown();
+});
+document.addEventListener('focusin', event => {
+  if (!repositoryDropdown.hidden && !event.target.closest('.repository-control')) closeRepositoryDropdown();
+});
+document.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  if (!repositoryDropdown.hidden) closeRepositoryDropdown({restoreFocus: true});
+  else if (contextRail.classList.contains('is-open')) setContextOpen(false, true);
+});
+snackbarDismiss.addEventListener('click', dismissSnackbar);
+snackbar.addEventListener('focusin', () => clearTimeout(snackbarTimer));
+snackbar.addEventListener('focusout', scheduleSnackbarDismissal);
+snackbar.addEventListener('pointerenter', () => clearTimeout(snackbarTimer));
+snackbar.addEventListener('pointerleave', scheduleSnackbarDismissal);
 document.getElementById('githubSidebarButton').addEventListener('click', () => navigateWorkspace(githubConnection ? 'settings' : 'repos'));
 navigateWorkspace(fromLocation(), {replace: true, focus: false});
 if (activeView === 'home' || activeView === 'tasks' || activeView === 'activity') synchronizeSelection();

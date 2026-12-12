@@ -1,5 +1,6 @@
 """Read-only GitHub API client with fixed endpoints and bounded pagination."""
 import asyncio
+import math
 import re
 import time
 
@@ -18,6 +19,28 @@ def validate_repository(owner: str, repo: str) -> None:
         raise ValueError("Invalid GitHub repository")
 
 
+def github_retry_after(response: httpx.Response) -> int | None:
+    if response.status_code not in {403, 429}:
+        return None
+    retry_after = response.headers.get("Retry-After", "")
+    if retry_after.isascii() and retry_after.isdecimal() and len(retry_after) <= 9:
+        return max(1, int(retry_after))
+    if response.headers.get("X-RateLimit-Remaining") == "0":
+        reset = response.headers.get("X-RateLimit-Reset", "")
+        if reset.isascii() and reset.isdecimal() and len(reset) <= 12:
+            return max(1, math.ceil(int(reset) - time.time()))
+        return 60
+    if response.status_code == 429:
+        return 60
+    try:
+        data = response.json()
+    except ValueError:
+        return None
+    if isinstance(data, dict) and "rate limit" in str(data.get("message", "")).casefold():
+        return 60
+    return None
+
+
 class GitHubService:
     def __init__(self, *, token: str | None = None) -> None:
         self.timeout = httpx.Timeout(settings.REQUEST_TIMEOUT)
@@ -34,23 +57,6 @@ class GitHubService:
         for attempt in range(3):
             async with httpx.AsyncClient(timeout=self.timeout, follow_redirects=False) as client:
                 response = await client.get(url, params=params, headers=self._headers())
-            if response.status_code == 429 or (response.status_code == 403 and response.headers.get("X-RateLimit-Remaining") == "0"):
-                if attempt == 2:
-                    response.raise_for_status()
-                try:
-                    delay = max(0.0, float(response.headers.get("Retry-After", "1")))
-                except ValueError:
-                    try:
-                        reset_at = float(response.headers.get("X-RateLimit-Reset", "0"))
-                        delay = max(0.0, reset_at - time.time()) or 1.0
-                    except ValueError:
-                        delay = 1.0
-                # Never hammer a rate limited endpoint; long reset windows fail fast.
-                if delay > 30:
-                    response.raise_for_status()
-                delay = min(30.0, delay)
-                await asyncio.sleep(delay)
-                continue
             if response.status_code >= 500 and attempt < 2:
                 await asyncio.sleep(0.25 * (attempt + 1))
                 continue
@@ -117,7 +123,9 @@ class GitHubService:
             raise ValueError("GitHub resource is not an issue")
         return issue
 
-    async def list_issues(self, owner: str, repo: str, *, exclude_number: int | None = None, state: str = "all", max_pages: int = 3, per_page: int = 100) -> list[dict]:
+    async def list_issues(self, owner: str, repo: str, *, exclude_number: int | None = None,
+                          state: str = "all", max_pages: int = 3, per_page: int = 100,
+                          first_only: bool = False) -> list[dict]:
         validate_repository(owner, repo)
         if state not in {"all", "open", "closed"} or not 1 <= max_pages <= 5 or not 1 <= per_page <= 100:
             raise ValueError("Invalid pagination limits")
@@ -139,6 +147,8 @@ class GitHubService:
                 if item.get("state") not in {"open", "closed"}:
                     continue
                 found.append(item)
+                if first_only:
+                    return found
             if len(items) < per_page:
                 break
         return found

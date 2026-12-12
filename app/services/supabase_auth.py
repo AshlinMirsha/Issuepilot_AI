@@ -1,4 +1,4 @@
-"""Server-side calls to the Supabase Auth API using a publishable key."""
+"""Server-side calls to the Supabase Auth API."""
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -13,10 +13,12 @@ class SupabaseConfig:
     auth_url: str
     publishable_key: str
     callback_url: str
+    secret_key: str | None = None
 
 
 class SupabaseAuthError(Exception):
     def __init__(self, code: str):
+        super().__init__(code)
         self.code = code
 
 
@@ -43,23 +45,37 @@ def config() -> SupabaseConfig | None:
         return None
     if any(uri.path or uri.query or uri.fragment or uri.username is not None for uri in (service, app)):
         return None
-    return SupabaseConfig(f"{url}/auth/v1", key.get_secret_value(), f"{app_url}/auth/supabase/callback")
+    secret = settings.SUPABASE_SECRET_KEY
+    secret_key = secret.get_secret_value() if secret else None
+    return SupabaseConfig(f"{url}/auth/v1", key.get_secret_value(), f"{app_url}/auth/supabase/callback",
+                          secret_key if secret_key and secret_key.startswith("sb_secret_") else None)
 
 
 async def post(settings: SupabaseConfig, endpoint: str, payload: dict[str, object],
-               **params: str) -> dict:
+               *, client_ip: str | None = None, **params: str) -> dict:
+    headers = {"apikey": settings.publishable_key}
+    if settings.secret_key and client_ip:
+        headers = {"apikey": settings.secret_key, "Sb-Forwarded-For": client_ip}
     try:
         async with httpx.AsyncClient(timeout=12) as client:
             response = await client.post(f"{settings.auth_url}/{endpoint}", params=params, json=payload,
-                                         headers={"apikey": settings.publishable_key})
+                                         headers=headers)
         if response.status_code == 429:
-            raise SupabaseAuthError("rate-limited")
+            try:
+                body = response.json()
+            except ValueError:
+                body = {}
+            if isinstance(body, dict) and "over_email_send_rate_limit" in (body.get("error_code"), body.get("code")):
+                raise SupabaseAuthError("email-rate-limited")
+            raise SupabaseAuthError("provider-rate-limited")
         data = response.json()
         if not isinstance(data, dict):
             raise SupabaseAuthError("password-unavailable")
         if response.is_error:
             if data.get("error_code") == "email_not_confirmed":
                 raise SupabaseAuthError("email-not-confirmed")
+            if data.get("error_code") == "weak_password":
+                raise SupabaseAuthError("provider-password-policy")
             if response.status_code in {400, 422}:
                 raise SupabaseAuthError("rejected")
             raise SupabaseAuthError("password-unavailable")

@@ -5,6 +5,8 @@ import re
 import secrets
 from collections import OrderedDict
 from datetime import datetime, timedelta, timezone
+from ipaddress import ip_address
+from os import environ
 from threading import Lock
 from time import monotonic
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -29,7 +31,9 @@ FORM_COOKIE = "issuepilot_form"
 SESSION_SECONDS = 8 * 60 * 60
 FLOW_SECONDS = 10 * 60
 EMAIL_PATTERN = re.compile(r"[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+")
-attempts: OrderedDict[str, tuple[float, int]] = OrderedDict()
+PASSWORD_PATTERN = r"(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])(?=.*[\x21-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E]).{8,}"
+PASSWORD_HELP = "Use at least 8 characters, including an uppercase letter, a lowercase letter, a number, and a symbol."
+attempts: OrderedDict[tuple[str, ...], tuple[float, int]] = OrderedDict()
 attempts_lock = Lock()
 
 
@@ -141,13 +145,14 @@ async def supabase_password(request: Request, config: supabase_auth.SupabaseConf
                             email: str, password: str, profile: dict[str, str] | None) -> RedirectResponse:
     page = "/signup" if profile is not None else "/signin"
     payload: dict[str, object] = {"email": email, "password": password}
+    upstream = supabase_client_options(request, config)
     try:
         if profile is not None:
             verifier, challenge = new_pkce()
             payload.update(data=profile, code_challenge=challenge, code_challenge_method="s256")
-            data = await supabase_auth.post(config, "signup", payload, redirect_to=config.callback_url)
+            data = await supabase_auth.post(config, "signup", payload, redirect_to=config.callback_url, **upstream)
         else:
-            data = await supabase_auth.post(config, "token", payload, grant_type="password")
+            data = await supabase_auth.post(config, "token", payload, grant_type="password", **upstream)
     except supabase_auth.SupabaseAuthError as exc:
         problem = exc.code
         if problem == "rejected":
@@ -162,17 +167,38 @@ async def supabase_password(request: Request, config: supabase_auth.SupabaseConf
     return response
 
 
-def allow_attempt(client: str) -> bool:
+def client_address(request: Request) -> str | None:
+    # On Vercel the platform sets this header. Elsewhere use the server's trusted ASGI client.
+    forwarded = request.headers.get("x-vercel-forwarded-for") if environ.get("VERCEL") == "1" else None
+    address = forwarded or (request.client.host if request.client else "")
+    try:
+        return str(ip_address(address))
+    except ValueError:
+        return None
+
+
+def supabase_client_options(request: Request, config: supabase_auth.SupabaseConfig) -> dict[str, str]:
+    address = client_address(request) if config.secret_key else None
+    return {"client_ip": address} if address else {}
+
+
+def allow_attempt(client: str, email: str, *, signup: bool) -> bool:
     now = monotonic()
+    action = "signup" if signup else "signin"
+    buckets = [((action, client, email), 10), ((action, client), 60)]
     with attempts_lock:
-        since, count = attempts.get(client, (now, 0))
-        if now - since >= 60:
-            since, count = now, 0
-        if count >= 10:
-            return False
-        attempts[client] = since, count + 1
-        attempts.move_to_end(client)
-        if len(attempts) > 4096:
+        updates = []
+        for key, limit in buckets:
+            since, count = attempts.get(key, (now, 0))
+            if now - since >= 60:
+                since, count = now, 0
+            if count >= limit:
+                return False
+            updates.append((key, since, count + 1))
+        for key, since, count in updates:
+            attempts[key] = since, count
+            attempts.move_to_end(key)
+        while len(attempts) > 4096:
             attempts.popitem(last=False)
     return True
 
@@ -225,20 +251,21 @@ async def password_account(request: Request):
     expected = read_cookie(request, FORM_COOKIE).get("sub")
     if not expected or not secrets.compare_digest(field("csrf_token").encode(), expected.encode()):
         return redirect(f"{page}?auth=invalid-form")
-    if not allow_attempt(request.client.host if request.client else "unknown"):
-        return redirect(f"{page}?auth=rate-limited")
-
     email, password = field("email").strip().casefold(), field("password")
     if not (len(email) <= 254 and EMAIL_PATTERN.fullmatch(email) and 1 <= len(password) <= 128):
         return redirect(f"{page}?auth={'invalid-form' if signup else 'invalid-credentials'}")
     profile = None
     if signup:
         name, education = field("name").strip(), field("education").strip()
-        if not (1 <= len(name) <= 120 and 1 <= len(education) <= 120 and len(password) >= 15):
+        if not (1 <= len(name) <= 120 and 1 <= len(education) <= 120):
             return redirect(f"{page}?auth=invalid-form")
+        if not re.fullmatch(PASSWORD_PATTERN, password):
+            return redirect(f"{page}?auth=weak-password")
         if password != field("confirm_password"):
             return redirect(f"{page}?auth=password-mismatch")
         profile = {"full_name": name, "education": education}
+    if not allow_attempt(client_address(request) or "unknown", email, signup=signup):
+        return redirect(f"{page}?auth=rate-limited")
     if config:
         return await supabase_password(request, config, email, password, profile)
 
@@ -268,6 +295,15 @@ def matches_callback_origin(request: Request, callback_url: str) -> bool:
         return (incoming.port or default_port) == (callback.port or default_port)
     except ValueError:
         return False
+
+
+def google_oauth_problem(error: str, error_code: str = "") -> str:
+    codes = {error, error_code}
+    if codes & {"redirect_uri_mismatch", "invalid_client", "unauthorized_client", "provider_disabled"}:
+        return "google-config"
+    if codes & {"access_denied", "admin_policy_enforced", "org_internal", "disallowed_useragent"}:
+        return "google-denied"
+    return "failed"
 
 
 def start_supabase_oauth(request: Request, config: supabase_auth.SupabaseConfig,
@@ -329,7 +365,7 @@ def start_google_login(request: Request, mode: str = "signin"):
 
 
 @router.get("/google/callback")
-async def google_callback(request: Request, code: str = "", state: str = ""):
+async def google_callback(request: Request, code: str = "", state: str = "", error: str = ""):
     if supabase_auth.selected() or not legacy_google_enabled():
         return redirect("/signin?auth=unavailable")
     flow = read_cookie(request, FLOW_COOKIE)
@@ -337,7 +373,12 @@ async def google_callback(request: Request, code: str = "", state: str = ""):
     response = redirect(f"{account_path}?auth=failed")
     response.delete_cookie(FLOW_COOKIE, **cookie_options(request))
     expected_state = flow.get("sub")
-    if not code or not expected_state or not secrets.compare_digest(state.encode(), expected_state.encode()):
+    if not expected_state or not secrets.compare_digest(state.encode(), expected_state.encode()):
+        return response
+    if error:
+        response.headers["location"] = f"{account_path}?auth={google_oauth_problem(error)}"
+        return response
+    if not code:
         return response
 
     try:
@@ -394,7 +435,7 @@ async def save_github_connection(subject: str, data: dict) -> str | None:
 
 
 @router.get("/supabase/callback")
-async def supabase_callback(request: Request, code: str = ""):
+async def supabase_callback(request: Request, code: str = "", error: str = "", error_code: str = ""):
     config = supabase_auth.config()
     if not config:
         return redirect("/signin?auth=unavailable")
@@ -405,17 +446,22 @@ async def supabase_callback(request: Request, code: str = ""):
     github = flow.get("provider") == "github"
     linking_subject = flow.get("linking_subject") if github else ""
     subject = current_subject(request) if github else None
+    problem = "github-failed" if github else "failed"
+    if flow.get("provider") == "google" and flow.get("sub") == "supabase":
+        problem = google_oauth_problem(error, error_code)
     response = redirect("/workspace/repositories?github=failed" if linking_subject and subject else
-                        f"{page}?auth={'github-failed' if github else 'failed'}")
+                        f"{page}?auth={problem}")
     response.delete_cookie(FLOW_COOKIE, **cookie_options(request))
     if linking_subject and linking_subject != subject:
         return response
     verifier = flow.get("verifier")
-    if code and len(code) <= 2048 and verifier and flow.get("sub") == "supabase":
+    if not (error or error_code) and code and len(code) <= 2048 and verifier and flow.get("sub") == "supabase":
         try:
             data = await supabase_auth.post(config, "token", {"auth_code": code, "code_verifier": verifier},
-                                            grant_type="pkce")
-        except supabase_auth.SupabaseAuthError:
+                                            grant_type="pkce", **supabase_client_options(request, config))
+        except supabase_auth.SupabaseAuthError as exc:
+            if not github and exc.code == "provider-rate-limited":
+                response.headers["location"] = f"{page}?auth={exc.code}"
             return response
         if github:
             identity = supabase_auth.session_identity(data)

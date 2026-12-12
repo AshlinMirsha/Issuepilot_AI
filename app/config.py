@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     SUPABASE_PUBLISHABLE_KEY: SecretStr | None = Field(
         default=None, validation_alias=AliasChoices("SUPABASE_PUBLISHABLE_KEY", "VITE_SUPABASE_PUBLISHABLE_KEY"),
     )
+    SUPABASE_SECRET_KEY: SecretStr | None = None
     APP_BASE_URL: str | None = None
     APP_NAME: str = "IssuePilot AI"
     APP_ENV: str = "production"

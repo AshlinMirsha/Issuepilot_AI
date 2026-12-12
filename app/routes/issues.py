@@ -44,18 +44,18 @@ async def list_issues(owner: Owner, repo: Repository, store: Store, page: Page =
 
 async def latest_issue(client, owner, repo):
     try:
-        issues = await client.list_issues(owner, repo, state="open")
+        issues = await client.list_issues(owner, repo, state="open", first_only=True)
     except (httpx.HTTPError, ValueError, RuntimeError) as exc:
         raise github_error(exc) from None
     if not issues:
         raise HTTPException(404, "No open issues found in this repository")
-    issue = issues[0]
-    return IssueSelectionResponse(issue_number=issue["number"], title=issue["title"], url=issue["html_url"])
+    return issues[0]
 
 
 @router.get("/issues/{owner}/{repo}/latest-open", response_model=IssueSelectionResponse)
 async def select_latest_open_issue(owner: Owner, repo: Repository, store: Store):
-    return await latest_issue(github_for(await run_in_threadpool(store.connection), required=False), owner, repo)
+    issue = await latest_issue(github_for(await run_in_threadpool(store.connection), required=False), owner, repo)
+    return IssueSelectionResponse(issue_number=issue["number"], title=issue["title"], url=issue["html_url"])
 
 
 @router.get("/issues/{owner}/{repo}/{issue_number}")
@@ -69,7 +69,7 @@ async def get_issue(owner: Owner, repo: Repository, issue_number: IssueNumber, s
         raise github_error(exc) from None
 
 
-async def analyze(store, connection, client, owner, repo, issue_number):
+async def analyze(store, connection, client, owner, repo, issue_number, *, issue=None):
     try:
         validate_repository(owner, repo)
     except ValueError:
@@ -80,7 +80,7 @@ async def analyze(store, connection, client, owner, repo, issue_number):
     try:
         state = await asyncio.wait_for(agent.ainvoke(
             {"owner": owner, "repo": repo, "issue_number": issue_number, "status": "pending"},
-            context={"github": client},
+            context={"github": client, "issue": issue},
         ), timeout=TASK_TIMEOUT)
         result = state["triage_result"]
         output = TriageResponse(
@@ -121,7 +121,7 @@ async def triage_latest_open_issue(owner: Owner, repo: Repository, store: Store)
     connection = await run_in_threadpool(store.connection)
     client = github_for(connection, required=False)
     issue = await latest_issue(client, owner, repo)
-    return await analyze(store, connection, client, owner, repo, issue.issue_number)
+    return await analyze(store, connection, client, owner, repo, issue["number"], issue=issue)
 
 
 def require_write_access(repository):

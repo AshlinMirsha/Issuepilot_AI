@@ -8,7 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import settings
 from app.routes.auth import (
-    FLOW_SECONDS, FORM_COOKIE, cookie_options, current_subject, encode_cookie,
+    FLOW_SECONDS, FORM_COOKIE, PASSWORD_HELP, PASSWORD_PATTERN, cookie_options, current_subject, encode_cookie,
     form_token, redirect, require_session, router as auth_router, signing_key,
 )
 from app.routes.chat import router as chat_router
@@ -97,20 +97,26 @@ def account_page(request: Request):
     signup = request.url.path == "/signup"
     message = {
         "failed": "Google sign-in was not completed. Please try again.",
+        "google-denied": "Google denied access. Try another account or check with your Google Workspace administrator.",
+        "google-config": "Google rejected this app’s OAuth settings. Contact the IssuePilot administrator.",
         "unavailable": "Google sign-in is not configured for this deployment.",
         "google-wrong-origin": "Open IssuePilot on the address registered for Google sign-in and try again.",
         "github-failed": "GitHub sign-in was not completed. Try Continue with GitHub again.",
         "github-unavailable": "GitHub sign-in is unavailable. Check the Supabase settings for this deployment.",
         "github-wrong-origin": "Open IssuePilot on the address registered for its Supabase callback and try again.",
         "password-unavailable": "Email and password access is not available right now.",
-        "invalid-form": "Check the form and try again. New passwords need at least 15 characters.",
+        "invalid-form": "Check the form and try again.",
+        "weak-password": PASSWORD_HELP,
+        "provider-password-policy": "This deployment requires a stronger password. Add more characters and try again.",
         "password-mismatch": "Your passwords do not match.",
         "invalid-credentials": "The email or password is incorrect.",
         "signup-failed": "This account could not be created. If you already have an account, sign in.",
         "rate-limited": "Too many attempts. Wait a minute and try again.",
+        "provider-rate-limited": "The sign-in service is receiving too many requests. Wait a few minutes and try again.",
+        "email-rate-limited": "A confirmation email was sent recently or this service reached its email quota. Check your inbox before trying again later.",
         "check-email": "Check your email for a confirmation link. Then sign in to open your workspace.",
         "email-not-confirmed": "Confirm your email before signing in.",
-        "confirmation-signin": "If you confirmed your email, sign in to open your workspace.",
+        "confirmation-signin": "If you confirmed your email, sign in. For Google or GitHub, restart sign-in in this browser.",
     }.get(request.query_params.get("auth"), "")
     token = form_token(request)
     html = (STATIC_DIR / "account.html").read_text(encoding="utf-8")
@@ -124,7 +130,8 @@ def account_page(request: Request):
         .replace("__SIGNUP_NAV__", 'class="theme-selection" aria-current="page"' if signup else '')
         .replace("__FORM_LABEL__", "Create account" if signup else "Sign in")
         .replace("__SIGNUP_ONLY__", "" if signup else "hidden disabled")
-        .replace("__PASSWORD_RULE__", 'minlength="15"' if signup else "")
+        .replace("__PASSWORD_RULE__", f'minlength="8" pattern="{PASSWORD_PATTERN}" aria-describedby="password-help"' if signup else "")
+        .replace("__PASSWORD_HELP__", PASSWORD_HELP)
         .replace("__PASSWORD_AUTOCOMPLETE__", "new-password" if signup else "current-password")
         .replace("__CSRF_TOKEN__", token)
         .replace("__SWITCH_PROMPT__", "Already have an account?" if signup else "New to IssuePilot?")

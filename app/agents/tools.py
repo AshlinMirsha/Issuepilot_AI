@@ -18,8 +18,10 @@ INJECTION_PATTERNS = re.compile(
 
 
 async def fetch_issue(state: AgentState, runtime: Runtime[WorkflowContext]) -> dict:
-    github = runtime.context["github"] if runtime.context else GitHubService()
-    issue = await github.get_issue(state["owner"], state["repo"], state["issue_number"])
+    issue = runtime.context.get("issue") if runtime.context else None
+    if issue is None:
+        github = runtime.context["github"] if runtime.context else GitHubService()
+        issue = await github.get_issue(state["owner"], state["repo"], state["issue_number"])
     title = issue.get("title")
     body = issue.get("body") or ""
     if not isinstance(title, str) or len(title) > 500 or not isinstance(body, str) or len(body) > 20_000:

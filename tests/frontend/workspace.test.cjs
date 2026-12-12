@@ -90,7 +90,7 @@ function fixture() {
       const found = url.searchParams.get('state') !== 'closed' && ['#7', ''].includes(url.searchParams.get('q'));
       return json({items: found ? [issue] : [], has_more: false});
     }
-    if (endpoint.endsWith('/7/triage')) {
+    if (endpoint.endsWith('/7/triage') || endpoint.endsWith('/triage-latest')) {
       createTask('triage', 'completed', result);
       return json(result);
     }
@@ -135,6 +135,16 @@ test('workspace navigation, filters, selection, tasks, activity and mobile contr
     await page.getByRole('button', {name: 'Select repository'}).click();
     await page.getByRole('heading', {name: '#7 Layout regression'}).waitFor();
     assert.equal(await page.locator('#branchName').textContent(), 'trunk');
+    const context = page.getByRole('complementary', {name: 'Repository and agent context'});
+    assert(await context.isVisible());
+    const repositoryPicker = page.locator('#repositoryPicker');
+    await repositoryPicker.click();
+    const dropdown = page.getByRole('group', {name: 'Repositories', exact: true});
+    await dropdown.getByRole('button', {name: 'example/docs'}).waitFor();
+    assert.equal(await dropdown.getByRole('button', {name: 'example/private-app'}).getAttribute('aria-current'), 'true');
+    await page.keyboard.press('Escape');
+    assert.equal(await repositoryPicker.getAttribute('aria-expanded'), 'false');
+    assert(await repositoryPicker.evaluate(button => document.activeElement === button));
     await page.getByRole('combobox', {name: 'Issue state'}).selectOption('closed');
     await page.getByText('No issues match these filters.').waitFor();
     await page.getByRole('combobox', {name: 'Issue state'}).selectOption('open');
@@ -143,6 +153,7 @@ test('workspace navigation, filters, selection, tasks, activity and mobile contr
     await page.getByText('@reporter').waitFor();
     await page.getByRole('button', {name: 'Triage', exact: true}).click();
     await page.getByText(result.summary).waitFor();
+    await page.getByRole('status').filter({hasText: 'Reviewed issue #7'}).waitFor();
     await page.getByRole('button', {name: 'Request fix'}).click();
     assert.equal(requests.filter(([method, url]) => method === 'POST' && url.endsWith('/fix')).length, 0);
     await page.getByRole('textbox', {name: 'Describe the requested fix'}).fill('Fix the overlapping sidebar controls.');
@@ -157,6 +168,12 @@ test('workspace navigation, filters, selection, tasks, activity and mobile contr
     await page.getByRole('heading', {name: 'Task completed'}).waitFor();
     await changeView('Agents');
     await page.getByRole('heading', {name: 'GitHub Copilot'}).waitFor();
+    await changeView('Home');
+    await page.getByRole('textbox', {name: 'Message IssuePilot'}).fill('https://github.com/example/private-app');
+    await page.getByRole('button', {name: 'Send message'}).click();
+    await page.getByText(result.summary).waitFor();
+    assert.equal(requests.filter(([method, url]) => method === 'POST' && url.endsWith('/triage-latest')).length, 1);
+    assert(!requests.some(([, url]) => url.endsWith('/latest-open')));
     await changeView('Settings');
     await page.getByText('Connected as octo', {exact: true}).last().waitFor();
     await page.reload();
@@ -164,6 +181,11 @@ test('workspace navigation, filters, selection, tasks, activity and mobile contr
     await page.setViewportSize({width: 390, height: 844});
     assert(await nav.isVisible());
     assert(await nav.getByRole('button', {name: 'Activity', exact: false}).isVisible());
+    const contextToggle = page.getByRole('button', {name: 'Context', exact: true});
+    await contextToggle.click();
+    await context.getByRole('button', {name: 'Close context'}).waitFor();
+    await page.keyboard.press('Escape');
+    assert.equal(await contextToggle.getAttribute('aria-expanded'), 'false');
     await page.getByRole('button', {name: 'Disconnect', exact: true}).click();
     const connect = page.getByRole('link', {name: 'Connect GitHub', exact: true});
     await connect.waitFor();
