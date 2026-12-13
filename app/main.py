@@ -1,4 +1,3 @@
-from hashlib import sha256
 from pathlib import Path
 from typing import Literal
 
@@ -8,8 +7,8 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import settings
 from app.routes.auth import (
-    FLOW_SECONDS, FORM_COOKIE, PASSWORD_HELP, PASSWORD_PATTERN, cookie_options, current_subject, encode_cookie,
-    form_token, redirect, require_session, router as auth_router, signing_key,
+    FLOW_SECONDS, FORM_COOKIE, PASSWORD_HELP, PASSWORD_PATTERN, account_namespace, cookie_options,
+    current_subject, encode_cookie, form_token, redirect, require_session, router as auth_router, signing_key,
 )
 from app.routes.chat import router as chat_router
 from app.routes.issues import router as issues_router
@@ -80,7 +79,7 @@ def workspace(request: Request, view: Literal["issues", "repositories", "tasks",
     subject = current_subject(request)
     if not subject:
         return redirect("/signin")
-    namespace = sha256(subject.encode()).hexdigest()
+    namespace = account_namespace(subject)
     html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
     return HTMLResponse(
         html.replace("__ISSUEPILOT_HISTORY_NAMESPACE__", namespace),

@@ -11,7 +11,7 @@ from pydantic import SecretStr
 from app.config import Settings, settings
 from app.main import app
 from app.routes import auth
-from app.routes.auth import SESSION_COOKIE, encode_cookie
+from app.routes.auth import FLOW_COOKIE, FORM_COOKIE, SESSION_COOKIE, account_namespace, encode_cookie
 from app.schemas.triage import TriageResult
 from app.services import supabase_auth
 from app.services.github_mcp_service import GitHubMCPService
@@ -238,6 +238,7 @@ def test_github_signin_exchanges_code_and_loads_private_repositories(supabase_gi
         assert target.netloc == "project.supabase.co"
         assert query["provider"] == ["github"]
         assert query["scopes"] == ["repo"]
+        assert query["prompt"] == ["select_account"]
         assert query["redirect_to"] == [ORIGIN + "/auth/supabase/callback"]
         assert query["code_challenge_method"] == ["s256"]
         assert "user-one-token" not in auth.headers["set-cookie"]
@@ -251,6 +252,121 @@ def test_github_signin_exchanges_code_and_loads_private_repositories(supabase_gi
         assert browser.get("/issues/example/private-repo?state=open").json()["items"][0]["number"] == 7
         assert exchanges == [("token", {"grant_type": "pkce"})]
         assert "user-one-token" not in WorkspaceStore(SUPABASE_SUBJECT).connection()["token"]
+
+
+def test_logout_clears_auth_cookies_and_revokes_the_session(supabase_github):
+    client, _, exchanges = supabase_github
+    with client(None) as browser, client(None) as replay:
+        browser.get("/signin")
+        browser.get("/auth/github")
+        browser.get("/auth/supabase/callback", params={"code": "provider-code"})
+        original_session = browser.cookies[SESSION_COOKIE]
+        browser.get("/auth/github?mode=connect")
+        assert {SESSION_COOKIE, FLOW_COOKIE, FORM_COOKIE}.issubset(browser.cookies.keys())
+
+        logout = browser.post("/auth/logout")
+        assert logout.status_code == 303
+        assert logout.headers["location"] == "/"
+        assert logout.headers["cache-control"] == "private, no-store"
+        deleted = logout.headers.get_list("set-cookie")
+        assert {header.split("=", 1)[0] for header in deleted if "Max-Age=0" in header} == {
+            SESSION_COOKIE, FLOW_COOKIE, FORM_COOKIE,
+        }
+        assert not browser.cookies
+        assert browser.get("/workspace").headers["location"] == "/signin"
+        assert browser.get("/api/workspace").status_code == 401
+        assert browser.get("/auth/supabase/callback", params={"code": "abandoned-code"}).headers["location"] == (
+            "/signin?auth=confirmation-signin"
+        )
+        assert len(exchanges) == 1
+
+        replay.cookies.set(SESSION_COOKIE, original_session)
+        assert replay.get("/workspace").headers["location"] == "/signin"
+        assert replay.get("/api/repositories").status_code == 401
+        assert replay.post("/auth/logout").status_code == 303
+        anonymous_logout = browser.post("/auth/logout")
+        assert anonymous_logout.status_code == 401
+        assert "set-cookie" not in anonymous_logout.headers
+
+        browser.get("/auth/github")
+        assert browser.get("/auth/supabase/callback", params={"code": "provider-code"}).headers["location"] == "/workspace"
+        assert browser.cookies[SESSION_COOKIE] != original_session
+        assert browser.get("/api/workspace").status_code == 200
+        replay.cookies.set(SESSION_COOKIE, original_session)
+        assert replay.get("/api/workspace").status_code == 401
+
+
+def test_github_account_switch_keeps_workspace_and_credentials_isolated(supabase_github, monkeypatch):
+    client, first_session, _ = supabase_github
+    second_id = "84524fab-10b9-4aeb-8ae8-f6fa5daf0b2a"
+    second_session = {
+        "user": {"id": second_id, "identities": [{"provider": "github", "identity_data": {"sub": "30"}}]},
+        "access_token": "supabase-user-two", "provider_token": "user-two-token", "expires_in": 3600,
+    }
+    identities = {"first-code": first_session, "second-code": second_session}
+    verifiers = []
+    second_requests = []
+    first_github_get = GitHubService._get
+
+    async def exchange(config, endpoint, payload, **params):
+        assert endpoint == "token" and params["grant_type"] == "pkce"
+        verifiers.append(payload["code_verifier"])
+        return identities[payload["auth_code"]]
+
+    async def user(github):
+        return {
+            "user-one-token": ({"id": 29, "login": "octo"}, {"repo"}),
+            "user-two-token": ({"id": 30, "login": "other"}, {"repo"}),
+        }[github.token]
+
+    async def github_get(github, url, params=None):
+        if github.token == "user-one-token":
+            return await first_github_get(github, url, params)
+        assert github.token == "user-two-token"
+        second_requests.append(url)
+        request = httpx.Request("GET", url)
+        if url.endswith("/user/repos"):
+            return httpx.Response(200, request=request, json=[
+                {**REPOSITORY, "id": 84, "owner": {"login": "other"}, "name": "second-private-repo"},
+            ])
+        raise httpx.HTTPStatusError("not found", request=request, response=httpx.Response(404, request=request))
+
+    monkeypatch.setattr(supabase_auth, "post", exchange)
+    monkeypatch.setattr(GitHubService, "user", user)
+    monkeypatch.setattr(GitHubService, "_get", github_get)
+    with client(None) as browser:
+        browser.get("/auth/github")
+        browser.get("/auth/supabase/callback", params={"code": "first-code"})
+        first_cookie = browser.cookies[SESSION_COOKIE]
+        first_namespace = account_namespace(SUPABASE_SUBJECT)
+        first_page = browser.get("/workspace")
+        assert first_namespace in first_page.text
+        selection = {"owner": "example", "repo": "private-repo"}
+        assert browser.put("/api/workspace/repository", json=selection, headers=WORKSPACE_HEADERS).status_code == 200
+        assert browser.get("/api/activity").json()["items"]
+
+        browser.post("/auth/logout")
+        second_auth = browser.get("/auth/github")
+        assert parse_qs(urlsplit(second_auth.headers["location"]).query)["prompt"] == ["select_account"]
+        assert browser.get("/auth/supabase/callback", params={"code": "second-code"}).headers["location"] == "/workspace"
+        assert browser.cookies[SESSION_COOKIE] != first_cookie
+        assert len(verifiers) == 2 and verifiers[0] != verifiers[1]
+        second_namespace = account_namespace(f"supabase:{second_id}")
+        second_page = browser.get("/workspace")
+        assert second_namespace in second_page.text and first_namespace not in second_page.text
+        assert second_page.headers["cache-control"] == "no-store"
+        assert browser.get("/api/workspace").json()["github"] == {"login": "other"}
+        assert browser.get("/api/workspace").json()["repository"] is None
+        assert browser.get("/api/activity").json()["items"] == []
+        assert browser.get("/api/tasks").json()["items"] == []
+        stale_headers = {**WORKSPACE_HEADERS, "X-IssuePilot-Account": first_namespace}
+        assert browser.get("/api/repositories", headers=stale_headers).status_code == 401
+        assert browser.put("/api/workspace/repository", json=selection, headers=stale_headers).status_code == 401
+        assert second_requests == []
+        repos = browser.get("/api/repositories", headers={"X-IssuePilot-Account": second_namespace})
+        assert [repo["full_name"] for repo in repos.json()["items"]] == ["other/second-private-repo"]
+        assert browser.get("/issues/example/private-repo/7").status_code == 404
+        assert WorkspaceStore(SUPABASE_SUBJECT).connection()["repository"]["full_name"] == "example/private-repo"
 
 
 def test_github_connect_rejects_session_changes_and_different_accounts(supabase_github):

@@ -13,7 +13,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 import httpx
 import jwt
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
@@ -75,21 +75,43 @@ def read_cookie(request: Request, name: str) -> dict:
         return {}
 
 
-def current_subject(request: Request) -> str | None:
+def read_session(request: Request) -> dict:
     session = read_cookie(request, SESSION_COOKIE)
+    if not session:
+        return {}
     if supabase_auth.selected():
         config = supabase_auth.config()
         if not config or session.get("issuer") != config.auth_url:
-            return None
+            return {}
     elif session.get("issuer"):
+        return {}
+    return session
+
+
+def session_digest(request: Request) -> str:
+    # The signed portion is stable even if the signature has another valid encoding.
+    signed = request.cookies[SESSION_COOKIE].rsplit(".", 1)[0]
+    return hashlib.sha256(signed.encode("ascii")).hexdigest()
+
+
+def account_namespace(subject: str) -> str:
+    return hashlib.sha256(subject.encode()).hexdigest()
+
+
+def current_subject(request: Request) -> str | None:
+    session = read_session(request)
+    if not session or WorkspaceStore(session["sub"]).session_is_revoked(session_digest(request)):
         return None
-    return session.get("sub")
+    return session["sub"]
 
 
 def require_session(request: Request) -> str:
     subject = current_subject(request)
     if not subject:
         raise HTTPException(status_code=401, detail="Sign in to continue")
+    expected_account = request.headers.get("X-IssuePilot-Account")
+    if expected_account is not None and expected_account != account_namespace(subject):
+        raise HTTPException(status_code=401, detail="The active account changed. Reload the workspace.")
     return subject
 
 
@@ -108,7 +130,8 @@ def redirect(location: str) -> RedirectResponse:
 
 def set_session(request: Request, response: RedirectResponse, subject: str,
                 *, lifetime: int = SESSION_SECONDS, **claims: str) -> None:
-    response.set_cookie(SESSION_COOKIE, encode_cookie(SESSION_COOKIE, subject, lifetime, **claims),
+    token = encode_cookie(SESSION_COOKIE, subject, lifetime, jti=secrets.token_urlsafe(24), **claims)
+    response.set_cookie(SESSION_COOKIE, token,
                         max_age=lifetime, **cookie_options(request))
 
 
@@ -313,6 +336,7 @@ def start_supabase_oauth(request: Request, config: supabase_auth.SupabaseConfig,
               "code_challenge": challenge, "code_challenge_method": "s256"}
     if provider == "github":
         params["scopes"] = "repo"
+        params["prompt"] = "select_account"
     response = redirect(f"{config.auth_url}/authorize?{urlencode(params)}")
     set_supabase_flow(request, response, verifier, account_path, provider=provider, linking_subject=subject)
     return response
@@ -445,7 +469,7 @@ async def supabase_callback(request: Request, code: str = "", error: str = "", e
     page = "/signup" if flow.get("account_path") == "/signup" else "/signin"
     github = flow.get("provider") == "github"
     linking_subject = flow.get("linking_subject") if github else ""
-    subject = current_subject(request) if github else None
+    subject = await run_in_threadpool(current_subject, request) if github else None
     problem = "github-failed" if github else "failed"
     if flow.get("provider") == "google" and flow.get("sub") == "supabase":
         problem = google_oauth_problem(error, error_code)
@@ -481,8 +505,12 @@ async def supabase_callback(request: Request, code: str = "", error: str = "", e
 
 
 @router.post("/logout")
-def logout(request: Request, _: str = Depends(require_session)):
+def logout(request: Request):
+    session = read_session(request)
+    if not session:
+        raise HTTPException(status_code=401, detail="Sign in to continue")
+    WorkspaceStore(session["sub"]).revoke_session(session_digest(request), session["exp"])
     response = redirect("/")
-    response.delete_cookie(SESSION_COOKIE, **cookie_options(request))
-    response.delete_cookie(FLOW_COOKIE, **cookie_options(request))
+    for name in (SESSION_COOKIE, FLOW_COOKIE, FORM_COOKIE):
+        response.delete_cookie(name, **cookie_options(request))
     return response

@@ -181,7 +181,7 @@ async function workspaceFetch(path, options = {}) {
     ...options,
     credentials: 'same-origin',
     cache: 'no-store',
-    headers: {'X-IssuePilot-Request': 'workspace', ...options.headers},
+    headers: {...options.headers, 'X-IssuePilot-Request': 'workspace', 'X-IssuePilot-Account': accountNamespace},
   });
   if (response.status === 401) {
     window.location.assign('/signin');
@@ -725,6 +725,7 @@ if (Object.hasOwn(githubMessages, oauthResult)) {
   history.replaceState({}, '', location.pathname);
 }
 window.addEventListener('focus', synchronizeSelection);
+window.addEventListener('pageshow', event => { if (event.persisted) window.location.reload(); });
 window.addEventListener('popstate', () => navigateWorkspace(fromLocation(), {replace: true}));
 document.querySelectorAll('[data-nav]').forEach(button => button.addEventListener('click', () => navigateWorkspace(button.dataset.nav)));
 repositoryPicker.addEventListener('click', () => {

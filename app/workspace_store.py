@@ -8,8 +8,8 @@ from uuid import uuid4
 
 from cryptography.fernet import Fernet
 from sqlalchemy import (
-    JSON, BigInteger, Column, Index, Integer, MetaData, String, Table, Text,
-    case, create_engine, delete, insert, select, text, update,
+    DDL, JSON, BigInteger, Column, Index, Integer, MetaData, String, Table, Text,
+    case, create_engine, delete, event, insert, select, text, update,
 )
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
@@ -34,6 +34,14 @@ def github_token_cipher() -> Fernet | None:
 
 
 schema = MetaData()
+revoked_sessions = Table(
+    "workspace_revoked_sessions", schema,
+    Column("digest", String(64), primary_key=True),
+    Column("expires_at", BigInteger, nullable=False, index=True),
+)
+event.listen(revoked_sessions, "after_create", DDL(
+    "ALTER TABLE workspace_revoked_sessions ENABLE ROW LEVEL SECURITY"
+).execute_if(dialect="postgresql"))
 connections = Table(
     "workspace_github_connections", schema,
     Column("subject", String(512), primary_key=True),
@@ -131,6 +139,19 @@ class WorkspaceStore:
         self.subject = subject
         with _initialization:
             self.engine = _engine(database_url())
+
+    def session_is_revoked(self, digest: str) -> bool:
+        with self.engine.connect() as db:
+            return db.execute(select(revoked_sessions.c.digest).where(
+                revoked_sessions.c.digest == digest,
+            )).first() is not None
+
+    def revoke_session(self, digest: str, expires_at: int) -> None:
+        with self.engine.begin() as db:
+            upsert = pg_insert if db.dialect.name == "postgresql" else sqlite_insert
+            db.execute(delete(revoked_sessions).where(revoked_sessions.c.expires_at <= int(time.time())))
+            db.execute(upsert(revoked_sessions).values(digest=digest, expires_at=expires_at)
+                       .on_conflict_do_nothing(index_elements=[revoked_sessions.c.digest]))
 
     def connection(self):
         with self.engine.connect() as db:
